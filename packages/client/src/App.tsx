@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BookOpen,
   Download,
   Gauge,
   Home,
@@ -8,14 +9,18 @@ import {
 } from 'lucide-react';
 import { useGameStore } from './store/useGameStore';
 import { useBotRunner } from './hooks/useBotRunner';
+import { useTokenMovement } from './hooks/useTokenMovement';
 import { SetupScreen } from './components/SetupScreen';
 import { BoardGrid } from './components/Board/BoardGrid';
+import { InteractiveStagePanel } from './components/CenterStage/InteractiveStagePanel';
 import { PlayersSidebar } from './components/Panels/PlayersSidebar';
 import { TradeModal } from './components/Modals/TradeModal';
 import { VictoryModal } from './components/Modals/VictoryModal';
-import { getAvatarEmoji } from './utils/boardLayout';
+import { RulesModal } from './components/Modals/RulesModal';
+import { PlayerToken3D } from './components/Common/PlayerToken3D';
 
 export const App: React.FC = () => {
+  useTokenMovement();
   useBotRunner();
 
   const {
@@ -26,10 +31,16 @@ export const App: React.FC = () => {
     botSpeedMs,
     setBotSpeed,
     exportGameJson,
+    openRulesModal,
   } = useGameStore();
 
   if (!game) {
-    return <SetupScreen />;
+    return (
+      <>
+        <SetupScreen />
+        <RulesModal />
+      </>
+    );
   }
 
   const handleDownloadSave = () => {
@@ -89,6 +100,16 @@ export const App: React.FC = () => {
 
           <button
             type="button"
+            onClick={openRulesModal}
+            title="Правила гри та обмеження"
+            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold text-amber-300 inline-flex items-center gap-1.5 transition"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Правила</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleDownloadSave}
             title="Зберегти партію у JSON"
             className="p-1.5 sm:px-2.5 sm:py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition"
@@ -112,46 +133,56 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Mobile Compact Player Balances Strip */}
-      <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 bg-slate-900/50 border-b border-slate-800/80">
+      {/* Compact Player Balances Grid (3 columns × up to 2 players) when sidebar is stacked below */}
+      <div className="min-[1600px]:hidden grid grid-cols-3 gap-1.5 px-2 sm:px-4 py-1.5 bg-slate-900/50 border-b border-slate-800/80">
         {game.players.map((p, idx) => (
           <div
             key={p.id}
-            className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border ${
+            className={`min-w-0 flex items-center gap-1.5 px-2 py-1 rounded-xl text-xs border ${
               p.isBankrupt
                 ? 'opacity-35 border-slate-800 bg-slate-950 line-through'
                 : idx === game.turnIndex
-                  ? 'border-amber-400 bg-slate-800 font-bold'
+                  ? 'border-amber-400 bg-slate-800 font-bold shadow-sm'
                   : 'border-slate-800 bg-slate-900/80'
             }`}
           >
-            <span
-              className="w-4 h-4 rounded-full flex items-center justify-center text-[10px]"
-              style={{ backgroundColor: p.color }}
-            >
-              {getAvatarEmoji(p.avatar)}
-            </span>
-            <span className="truncate max-w-[75px]">{p.name}</span>
-            <span className="text-emerald-400 font-extrabold">
-              {p.balance}₴
-            </span>
+            <PlayerToken3D
+              avatar={p.avatar}
+              color={p.color}
+              variant="pawn"
+              className="w-6 h-6 shrink-0"
+            />
+            <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between leading-tight sm:gap-1.5">
+              <span className="truncate text-[11px] sm:text-xs text-slate-100">
+                {p.name}
+              </span>
+              <span className="text-[11px] sm:text-xs text-emerald-400 font-extrabold shrink-0">
+                {p.balance}₴
+              </span>
+            </div>
           </div>
         ))}
       </div>
 
       {/* Main Responsive Content: Desktop Side-by-Side / Mobile Stacked */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
-        <div className="lg:col-span-8 flex items-center justify-center">
+      <main className="flex-1 max-w-[1840px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 min-[1600px]:grid-cols-[minmax(0,1fr)_370px] gap-3 sm:gap-5 items-start">
+        <div className="w-full flex flex-col items-center gap-3">
           <BoardGrid />
+
+          {/* Mobile (< md): Full Property Card, Building Actions, Auctions & Debt directly below board */}
+          <div className="w-full max-w-[98vw] md:hidden">
+            <InteractiveStagePanel fullWidth={true} includeCardBanner={true} />
+          </div>
         </div>
 
-        <div className="lg:col-span-4 w-full">
+        <div className="w-full min-[1600px]:sticky min-[1600px]:top-3">
           <PlayersSidebar />
         </div>
       </main>
 
       <TradeModal />
       <VictoryModal />
+      <RulesModal />
     </div>
   );
 };

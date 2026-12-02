@@ -2,7 +2,7 @@ import React from 'react';
 import { getPlayerNetWorth, UKRAINE_BOARD } from '@monopoly/shared';
 import { Trophy, RotateCcw } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
-import { getAvatarEmoji } from '../../utils/boardLayout';
+import { PlayerToken3D } from '../Common/PlayerToken3D';
 
 export const VictoryModal: React.FC = () => {
   const { game, clearSavedGame } = useGameStore();
@@ -17,8 +17,16 @@ export const VictoryModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-slate-900 border-2 border-amber-400 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-        <div className="w-16 h-16 mx-auto rounded-full bg-amber-400/20 border border-amber-400 flex items-center justify-center">
-          <Trophy className="w-9 h-9 text-amber-400" />
+        <div className="flex items-center justify-center gap-3">
+          <div className="w-16 h-16 rounded-full bg-amber-400/20 border border-amber-400 flex items-center justify-center">
+            <Trophy className="w-9 h-9 text-amber-400" />
+          </div>
+          <PlayerToken3D
+            avatar={winner.avatar}
+            color={winner.color}
+            variant="pawn"
+            className="w-20 h-20"
+          />
         </div>
 
         <div>
@@ -26,7 +34,7 @@ export const VictoryModal: React.FC = () => {
             Гра завершена за {game.turnNumber} ходів
           </div>
           <h2 className="text-2xl font-black text-white mt-1">
-            {getAvatarEmoji(winner.avatar)} {winner.name} — Монополіст України!
+            {winner.name} — Монополіст України!
           </h2>
           <p className="text-sm text-slate-300 mt-2">
             Підсумковий капітал імперії:{' '}

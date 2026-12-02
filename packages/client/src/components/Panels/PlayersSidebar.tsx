@@ -6,7 +6,7 @@ import {
 } from '@monopoly/shared';
 import { Handshake, ScrollText, Users } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
-import { getAvatarEmoji } from '../../utils/boardLayout';
+import { PlayerToken3D } from '../Common/PlayerToken3D';
 
 export const PlayersSidebar: React.FC = () => {
   const { game, selectCell, openTradeModal } = useGameStore();
@@ -71,13 +71,13 @@ export const PlayersSidebar: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-sm border border-white/80 shrink-0"
-                      style={{ backgroundColor: player.color }}
-                    >
-                      {getAvatarEmoji(player.avatar)}
-                    </span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <PlayerToken3D
+                      avatar={player.avatar}
+                      color={player.color}
+                      variant="pawn"
+                      className="w-9 h-9 shrink-0"
+                    />
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
                         <span>{player.name}</span>

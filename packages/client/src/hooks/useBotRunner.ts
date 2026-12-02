@@ -8,11 +8,12 @@ import { useGameStore } from '../store/useGameStore';
 
 export function useBotRunner(): void {
   const game = useGameStore((s) => s.game);
+  const movingToken = useGameStore((s) => s.movingToken);
   const botSpeedMs = useGameStore((s) => s.botSpeedMs);
   const dispatch = useGameStore((s) => s.dispatch);
 
   useEffect(() => {
-    if (!game || game.phase === 'GAME_OVER') return;
+    if (!game || game.phase === 'GAME_OVER' || movingToken) return;
 
     const actorId = getActiveActorId(game);
     if (!actorId) return;
@@ -26,14 +27,14 @@ export function useBotRunner(): void {
         : botSpeedMs;
 
     const timer = window.setTimeout(() => {
-      const latestGame = useGameStore.getState().game;
-      if (!latestGame) return;
-      const action = computeNextBotAction(latestGame, UKRAINE_BOARD);
+      const state = useGameStore.getState();
+      if (!state.game || state.movingToken) return;
+      const action = computeNextBotAction(state.game, UKRAINE_BOARD);
       if (action) {
         dispatch(action);
       }
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [game, botSpeedMs, dispatch]);
+  }, [game, movingToken, botSpeedMs, dispatch]);
 }

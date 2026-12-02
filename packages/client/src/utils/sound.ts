@@ -47,6 +47,11 @@ class SoundFX {
     this.tone(420, 0.07, 'triangle', 0.12, 0.09);
   }
 
+  playStep(): void {
+    this.tone(310, 0.035, 'triangle', 0, 0.045);
+    this.tone(480, 0.025, 'sine', 0.012, 0.03);
+  }
+
   playBuy(): void {
     this.tone(523.25, 0.12, 'sine', 0, 0.08);
     this.tone(659.25, 0.12, 'sine', 0.08, 0.08);

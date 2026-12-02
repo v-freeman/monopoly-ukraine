@@ -6,6 +6,7 @@ import {
   PlayerSetupInput,
 } from '@monopoly/shared';
 import {
+  BookOpen,
   Bot,
   Play,
   Plus,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AVATAR_OPTIONS, PLAYER_COLORS } from '../utils/boardLayout';
 import { useGameStore } from '../store/useGameStore';
+import { PlayerToken3D } from './Common/PlayerToken3D';
 
 const INITIAL_PLAYERS: PlayerSetupInput[] = [
   {
@@ -48,6 +50,7 @@ export const SetupScreen: React.FC = () => {
     clearSavedGame,
     startNewGame,
     importGameJson,
+    openRulesModal,
   } = useGameStore();
 
   const [players, setPlayers] = useState<PlayerSetupInput[]>(INITIAL_PLAYERS);
@@ -118,7 +121,17 @@ export const SetupScreen: React.FC = () => {
                 Купуйте міста від Ужгорода до Києва, торгуйтеся на аукціонах і будуйте готелі
               </p>
             </div>
-            <div className="text-4xl sm:text-5xl select-none">🇺🇦🎲</div>
+            <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2">
+              <div className="text-4xl sm:text-5xl select-none">🇺🇦🎲</div>
+              <button
+                type="button"
+                onClick={openRulesModal}
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-slate-950/55 hover:bg-slate-950/80 text-white px-3.5 py-2 rounded-xl border border-white/25 backdrop-blur-sm shadow transition"
+              >
+                <BookOpen className="w-4 h-4 text-amber-300" />
+                Правила гри
+              </button>
+            </div>
           </div>
         </div>
 
@@ -184,6 +197,14 @@ export const SetupScreen: React.FC = () => {
                   key={idx}
                   className="bg-slate-800/70 border border-slate-700/70 rounded-xl p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center gap-2.5"
                 >
+                  {/* Live 3D Pawn Preview */}
+                  <PlayerToken3D
+                    avatar={p.avatar}
+                    color={p.color}
+                    variant="pawn"
+                    className="w-10 h-10 shrink-0"
+                  />
+
                   {/* Color dot */}
                   <div className="flex items-center gap-1.5">
                     {PLAYER_COLORS.map((c) => (
@@ -273,10 +294,20 @@ export const SetupScreen: React.FC = () => {
 
           {/* Rules Settings */}
           <div className="bg-slate-800/40 border border-slate-800 rounded-xl p-4 space-y-3">
-            <h2 className="text-sm font-bold text-slate-200 flex items-center gap-2">
-              <Settings2 className="w-4 h-4 text-amber-400" />
-              Правила партії
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+                <Settings2 className="w-4 h-4 text-amber-400" />
+                Правила партії
+              </h2>
+              <button
+                type="button"
+                onClick={openRulesModal}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200 transition"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Як грати?
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <label className="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer">

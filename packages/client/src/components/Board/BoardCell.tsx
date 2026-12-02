@@ -6,7 +6,8 @@ import {
   PropertyState,
 } from '@monopoly/shared';
 import { Lock } from 'lucide-react';
-import { getAvatarEmoji, getCellGridPosition } from '../../utils/boardLayout';
+import { getCellGridPosition } from '../../utils/boardLayout';
+import { PlayerToken3D } from '../Common/PlayerToken3D';
 
 interface BoardCellProps {
   cell: CellConfig;
@@ -14,6 +15,7 @@ interface BoardCellProps {
   owner?: Player;
   playersHere: Player[];
   isSelected: boolean;
+  isSteppingHere?: boolean;
   isAuctionTarget: boolean;
   onSelect: (cellId: number) => void;
 }
@@ -51,108 +53,167 @@ export const BoardCell: React.FC<BoardCellProps> = ({
   owner,
   playersHere,
   isSelected,
+  isSteppingHere = false,
   isAuctionTarget,
   onSelect,
 }) => {
   const { row, col, edge } = getCellGridPosition(cell.id);
+  const isCorner = edge === 'corner';
   const groupColor = cell.group ? COLOR_GROUP_META[cell.group].hex : undefined;
   const houses = propState?.houses ?? 0;
   const isMortgaged = propState?.isMortgaged ?? false;
+  const hasPlayers = playersHere.length > 0;
 
   // Position the color band along the inner side facing the center of the board
   const bandClasses =
     edge === 'bottom'
-      ? 'top-0 left-0 right-0 h-[22%]'
+      ? 'top-0 left-0 right-0 h-[22%] flex-row'
       : edge === 'top'
-        ? 'bottom-0 left-0 right-0 h-[22%]'
+        ? 'bottom-0 left-0 right-0 h-[22%] flex-row'
         : edge === 'left'
-          ? 'top-0 bottom-0 right-0 w-[22%]'
+          ? 'top-0 bottom-0 right-0 w-[22%] flex-col'
           : edge === 'right'
-            ? 'top-0 bottom-0 left-0 w-[22%]'
+            ? 'top-0 bottom-0 left-0 w-[22%] flex-col'
             : '';
+
+  // Keep street content clear of the 22% color band, and shift text aside when a player token stands here
+  const contentAreaClasses = groupColor
+    ? edge === 'bottom'
+      ? hasPlayers
+        ? 'pt-[23%] pb-1 sm:pb-2 justify-end'
+        : 'pt-[23%] pb-1 justify-center'
+      : edge === 'top'
+        ? hasPlayers
+          ? 'pb-[23%] pt-1 sm:pt-2 justify-start'
+          : 'pb-[23%] pt-1 justify-center'
+        : edge === 'left'
+          ? hasPlayers
+            ? 'pr-[23%] pl-1 pt-1 sm:pt-1.5 justify-start'
+            : 'pr-[23%] pl-1 justify-center'
+          : edge === 'right'
+            ? hasPlayers
+              ? 'pl-[23%] pr-1 pt-1 sm:pt-1.5 justify-start'
+              : 'pl-[23%] pr-1 justify-center'
+            : 'justify-center'
+    : 'p-1 justify-center';
+
+  // Place player tokens cleanly without covering the street title when possible
+  const tokenOverlayClasses = groupColor
+    ? edge === 'bottom'
+      ? 'items-start pt-[24%]'
+      : edge === 'top'
+        ? 'items-end pb-[24%]'
+        : edge === 'left'
+          ? 'items-end pb-1 sm:pb-1.5 pr-[23%]'
+          : edge === 'right'
+            ? 'items-end pb-1 sm:pb-1.5 pl-[23%]'
+            : 'items-center'
+    : 'items-center';
+
+  const tokenSizeClasses =
+    playersHere.length === 1
+      ? 'w-6 h-6 sm:w-11 sm:h-10 md:w-14 md:h-12 lg:w-[70px] lg:h-[58px]'
+      : playersHere.length === 2
+        ? 'w-4 h-4 sm:w-8 sm:h-8 md:w-11 md:h-10 lg:w-[50px] lg:h-[44px]'
+        : playersHere.length <= 4
+          ? 'w-4 h-4 sm:w-7 sm:h-7 md:w-9 md:h-9 lg:w-[42px] lg:h-[38px]'
+          : 'w-3.5 h-3.5 sm:w-6 sm:h-6 md:w-8 md:h-8 lg:w-[34px] lg:h-[32px]';
 
   return (
     <button
       type="button"
+      data-cell-id={cell.id}
       onClick={() => onSelect(cell.id)}
       style={{
         gridRow: row,
         gridColumn: col,
-        borderColor: isSelected
-          ? '#FBBF24'
-          : owner
-            ? owner.color
-            : 'rgba(51, 65, 85, 0.85)',
+        borderColor:
+          isSteppingHere || isSelected
+            ? '#FBBF24'
+            : owner
+              ? owner.color
+              : 'rgba(51, 65, 85, 0.85)',
       }}
       className={`relative bg-slate-900/95 border flex flex-col items-center justify-center p-0.5 overflow-hidden select-none transition-all focus:outline-none ${
-        isSelected
-          ? 'ring-2 ring-amber-400 z-20 bg-slate-800'
-          : 'hover:bg-slate-800/90'
+        isSteppingHere
+          ? 'ring-2 ring-amber-300 z-20 bg-slate-800/95'
+          : isSelected
+            ? 'ring-2 ring-amber-400 z-20 bg-slate-800'
+            : 'hover:bg-slate-800/90'
       } ${isAuctionTarget ? 'animate-pulse ring-2 ring-amber-300 z-20' : ''}`}
-      title={`${cell.name}${cell.price ? ` (${cell.price} ₴)` : ''}`}
+      title={`${cell.name}${cell.price ? ` (${cell.price} ₴)` : ''}${
+        owner ? ` • Власник: ${owner.name}` : ''
+      }`}
     >
       {/* Street Color Band + Building Indicators */}
       {groupColor && (
         <div
-          className={`absolute ${bandClasses} flex items-center justify-center gap-[1px]`}
+          className={`absolute ${bandClasses} flex items-center justify-center gap-0.5 sm:gap-1`}
           style={{ backgroundColor: groupColor }}
         >
-          {houses > 0 && houses < 5 &&
+          {houses > 0 &&
+            houses < 5 &&
             Array.from({ length: houses }).map((_, i) => (
               <span
                 key={i}
-                className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-[1px] bg-emerald-300 border border-slate-950 shadow-sm"
+                className="w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 lg:w-3.5 lg:h-3.5 rounded-[2px] bg-emerald-300 border border-slate-950 shadow-sm"
               />
             ))}
           {houses === 5 && (
-            <span className="text-[8px] sm:text-[10px] leading-none drop-shadow">
+            <span className="text-[9px] sm:text-sm lg:text-lg leading-none drop-shadow">
               🏨
             </span>
           )}
         </div>
       )}
 
-      {/* Owner Indicator Strip/Corner */}
+      {/* Owner Indicator Strip + Bottom-Left 3D Owner Badge */}
       {owner && (
-        <span
-          className="absolute bottom-0 left-0 right-0 h-[3px] sm:h-1 opacity-95"
-          style={{ backgroundColor: owner.color }}
-        />
+        <>
+          <span
+            className="absolute bottom-0 left-0 right-0 h-[3px] sm:h-[5px] opacity-95"
+            style={{ backgroundColor: owner.color }}
+          />
+          <PlayerToken3D
+            avatar={owner.avatar}
+            color={owner.color}
+            variant="badge"
+            className={`absolute bottom-0.5 left-0.5 sm:bottom-1 sm:left-1 z-20 w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 lg:w-[28px] lg:h-[28px] pointer-events-none ${
+              isMortgaged ? 'opacity-65' : ''
+            }`}
+          />
+        </>
       )}
 
-      {/* Main Cell Content (Mobile-friendly: clean icon/price on tiny screens, shortName on md+) */}
+      {/* Main Cell Content */}
       <div
-        className={`flex flex-col items-center justify-center text-center w-full h-full leading-tight ${
-          edge === 'bottom'
-            ? 'pt-1.5 sm:pt-2.5'
-            : edge === 'top'
-              ? 'pb-1.5 sm:pb-2.5'
-              : edge === 'left'
-                ? 'pr-1.5 sm:pr-2.5'
-                : edge === 'right'
-                  ? 'pl-1.5 sm:pl-2.5'
-                  : ''
-        }`}
+        className={`flex flex-col items-center text-center w-full h-full leading-tight ${contentAreaClasses}`}
       >
         {cell.type !== 'STREET' && (
-          <span className="text-[11px] sm:text-sm md:text-base leading-none">
+          <span
+            className={`${
+              isCorner
+                ? 'text-base sm:text-3xl md:text-[42px] lg:text-[52px]'
+                : 'text-sm sm:text-2xl md:text-[36px] lg:text-[46px]'
+            } leading-none drop-shadow`}
+          >
             {getSpecialIcon(cell.type, cell.id)}
           </span>
         )}
 
-        {/* Short name shown on tablet/desktop where cells are wide enough */}
-        <span className="hidden md:block text-[9px] lg:text-[10px] font-semibold text-slate-200 truncate max-w-full px-0.5">
+        {/* Short name */}
+        <span className="hidden md:block text-[10px] lg:text-[13px] font-bold text-slate-100 truncate max-w-full px-1 mt-0.5">
           {cell.shortName}
         </span>
 
-        {/* Price or Tax shown clearly even on mobile */}
+        {/* Price or Tax */}
         {cell.price && (
-          <span className="text-[8px] sm:text-[9px] md:text-[10px] font-bold text-slate-400 leading-none mt-0.5">
+          <span className="text-[8px] sm:text-[10px] md:text-[11px] lg:text-xs font-extrabold text-slate-300 leading-none mt-0.5">
             {cell.price}
           </span>
         )}
         {cell.taxAmount && (
-          <span className="text-[8px] sm:text-[9px] font-bold text-rose-400 leading-none mt-0.5">
+          <span className="text-[8px] sm:text-[10px] md:text-[11px] lg:text-xs font-extrabold text-rose-400 leading-none mt-0.5">
             -{cell.taxAmount}
           </span>
         )}
@@ -161,23 +222,23 @@ export const BoardCell: React.FC<BoardCellProps> = ({
       {/* Mortgaged Overlay */}
       {isMortgaged && (
         <div className="absolute inset-0 bg-slate-950/70 flex items-center justify-center pointer-events-none">
-          <Lock className="w-3 h-3 sm:w-4 sm:h-4 text-amber-400/90" />
+          <Lock className="w-4 h-4 sm:w-6 sm:h-6 lg:w-9 lg:h-9 text-amber-400/90" />
         </div>
       )}
 
-      {/* Player Tokens */}
-      {playersHere.length > 0 && (
-        <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-0.5 p-0.5 pointer-events-none z-10">
+      {/* 3D Player Pawns */}
+      {hasPlayers && (
+        <div
+          className={`absolute inset-0 flex flex-wrap justify-center gap-0.5 sm:gap-1 p-0.5 pointer-events-none z-10 ${tokenOverlayClasses}`}
+        >
           {playersHere.map((p) => (
-            <span
+            <PlayerToken3D
               key={p.id}
-              style={{
-                backgroundColor: p.color,
-              }}
-              className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 rounded-full border border-white shadow-md flex items-center justify-center text-[9px] sm:text-xs transition-transform duration-300"
-            >
-              {getAvatarEmoji(p.avatar)}
-            </span>
+              avatar={p.avatar}
+              color={p.color}
+              variant="pawn"
+              className={`${tokenSizeClasses} transition-transform duration-300`}
+            />
           ))}
         </div>
       )}
