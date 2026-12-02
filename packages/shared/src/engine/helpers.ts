@@ -1,0 +1,295 @@
+import { BoardConfig, CellConfig, ColorGroup, GameState } from '../types';
+import { getCellConfig, getGroupCells } from '../config';
+
+export function ownsFullGroup(
+  state: GameState,
+  board: BoardConfig,
+  ownerId: string,
+  group: ColorGroup
+): boolean {
+  const groupCells = getGroupCells(board, group);
+  return (
+    groupCells.length > 0 &&
+    groupCells.every((c) => state.properties[c.id]?.ownerId === ownerId)
+  );
+}
+
+export function hasUnmortgagedMonopoly(
+  state: GameState,
+  board: BoardConfig,
+  ownerId: string,
+  group: ColorGroup
+): boolean {
+  const groupCells = getGroupCells(board, group);
+  return (
+    groupCells.length > 0 &&
+    groupCells.every((c) => {
+      const prop = state.properties[c.id];
+      return prop?.ownerId === ownerId && !prop.isMortgaged;
+    })
+  );
+}
+
+export function groupHasAnyBuildings(
+  state: GameState,
+  board: BoardConfig,
+  group: ColorGroup
+): boolean {
+  const groupCells = getGroupCells(board, group);
+  return groupCells.some((c) => (state.properties[c.id]?.houses ?? 0) > 0);
+}
+
+export function calculateRent(
+  state: GameState,
+  board: BoardConfig,
+  cellId: number,
+  diceSum: number
+): number {
+  const cell = getCellConfig(board, cellId);
+  const prop = state.properties[cellId];
+  if (!prop || !prop.ownerId || prop.isMortgaged) {
+    return 0;
+  }
+
+  const ownerId = prop.ownerId;
+
+  if (cell.type === 'STREET' && cell.rent && cell.group) {
+    if (prop.houses > 0) {
+      return cell.rent[prop.houses] ?? cell.rent[0];
+    }
+    const baseRent = cell.rent[0];
+    if (
+      state.settings.doubleRentOnMonopoly &&
+      hasUnmortgagedMonopoly(state, board, ownerId, cell.group)
+    ) {
+      return baseRent * 2;
+    }
+    return baseRent;
+  }
+
+  if (cell.type === 'RAILROAD' && cell.rent) {
+    const ownedRailroads = board.cells.filter(
+      (c) =>
+        c.type === 'RAILROAD' &&
+        state.properties[c.id]?.ownerId === ownerId &&
+        !state.properties[c.id]?.isMortgaged
+    ).length;
+    if (ownedRailroads <= 0) return 0;
+    return cell.rent[Math.min(ownedRailroads - 1, cell.rent.length - 1)];
+  }
+
+  if (cell.type === 'UTILITY') {
+    const ownedUtilities = board.cells.filter(
+      (c) =>
+        c.type === 'UTILITY' &&
+        state.properties[c.id]?.ownerId === ownerId &&
+        !state.properties[c.id]?.isMortgaged
+    ).length;
+    if (ownedUtilities <= 0) return 0;
+    const multiplier = ownedUtilities >= 2 ? 10 : 4;
+    return diceSum * multiplier;
+  }
+
+  return 0;
+}
+
+export function canBuildHouse(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string,
+  cellId: number
+): { ok: boolean; reason?: string } {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || player.isBankrupt) {
+    return { ok: false, reason: 'Гравець недоступний' };
+  }
+
+  const cell = getCellConfig(board, cellId);
+  const prop = state.properties[cellId];
+
+  if (cell.type !== 'STREET' || !cell.group || !cell.houseCost) {
+    return { ok: false, reason: 'На цій клітинці не можна будувати' };
+  }
+  if (!prop || prop.ownerId !== playerId) {
+    return { ok: false, reason: 'Ви не є власником цієї ділянки' };
+  }
+  if (!hasUnmortgagedMonopoly(state, board, playerId, cell.group)) {
+    return {
+      ok: false,
+      reason: 'Потрібна повна незакладена монополія цього кольору',
+    };
+  }
+  if (prop.houses >= 5) {
+    return { ok: false, reason: 'Тут уже збудовано готель' };
+  }
+  if (player.balance < cell.houseCost) {
+    return { ok: false, reason: 'Недостатньо коштів для будівництва' };
+  }
+
+  // Even Build Rule
+  const groupCells = getGroupCells(board, cell.group);
+  const minHouses = Math.min(
+    ...groupCells.map((c) => state.properties[c.id]?.houses ?? 0)
+  );
+  if (prop.houses > minHouses) {
+    return {
+      ok: false,
+      reason: 'Будувати потрібно рівномірно на всіх вулицях кольору',
+    };
+  }
+
+  // Bank building supply check
+  if (prop.houses === 4) {
+    if (state.bankHotelsLeft <= 0) {
+      return { ok: false, reason: 'У банку закінчилися готелі' };
+    }
+  } else {
+    if (state.bankHousesLeft <= 0) {
+      return { ok: false, reason: 'У банку закінчилися будинки' };
+    }
+  }
+
+  return { ok: true };
+}
+
+export function canSellHouse(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string,
+  cellId: number
+): { ok: boolean; reason?: string } {
+  const cell = getCellConfig(board, cellId);
+  const prop = state.properties[cellId];
+  if (cell.type !== 'STREET' || !cell.group || !cell.houseCost) {
+    return { ok: false, reason: 'Неможливо продати будинок' };
+  }
+  if (!prop || prop.ownerId !== playerId || prop.houses <= 0) {
+    return { ok: false, reason: 'На ділянці немає будівель' };
+  }
+
+  const groupCells = getGroupCells(board, cell.group);
+  const maxHouses = Math.max(
+    ...groupCells.map((c) => state.properties[c.id]?.houses ?? 0)
+  );
+  if (prop.houses < maxHouses) {
+    return {
+      ok: false,
+      reason: 'Продавати будинки потрібно рівномірно з найбільш забудованих вулиць',
+    };
+  }
+
+  return { ok: true };
+}
+
+export function canMortgageProperty(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string,
+  cellId: number
+): { ok: boolean; reason?: string } {
+  const cell = getCellConfig(board, cellId);
+  const prop = state.properties[cellId];
+  if (!prop || prop.ownerId !== playerId) {
+    return { ok: false, reason: 'Це не ваша ділянка' };
+  }
+  if (prop.isMortgaged) {
+    return { ok: false, reason: 'Ділянка вже під заставою' };
+  }
+  if (cell.group && groupHasAnyBuildings(state, board, cell.group)) {
+    return {
+      ok: false,
+      reason: 'Спочатку продайте всі будинки на вулицях цього кольору',
+    };
+  }
+  return { ok: true };
+}
+
+export function getUnmortgageCost(cell: CellConfig): number {
+  const mortgageVal = cell.mortgageValue ?? Math.floor((cell.price ?? 0) / 2);
+  return Math.ceil(mortgageVal * 1.1);
+}
+
+export function canUnmortgageProperty(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string,
+  cellId: number
+): { ok: boolean; reason?: string } {
+  const player = state.players.find((p) => p.id === playerId);
+  const cell = getCellConfig(board, cellId);
+  const prop = state.properties[cellId];
+  if (!player || !prop || prop.ownerId !== playerId) {
+    return { ok: false, reason: 'Це не ваша ділянка' };
+  }
+  if (!prop.isMortgaged) {
+    return { ok: false, reason: 'Ділянка не перебуває під заставою' };
+  }
+  const cost = getUnmortgageCost(cell);
+  if (player.balance < cost) {
+    return { ok: false, reason: `Потрібно ${cost} ₴ для викупу із застави` };
+  }
+  return { ok: true };
+}
+
+export function getPlayerLiquidationValue(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string
+): number {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || player.isBankrupt) return 0;
+
+  let total = player.balance;
+  for (const cell of board.cells) {
+    const prop = state.properties[cell.id];
+    if (!prop || prop.ownerId !== playerId) continue;
+
+    if (prop.houses > 0 && cell.houseCost) {
+      total += prop.houses * Math.floor(cell.houseCost / 2);
+    }
+    if (!prop.isMortgaged && cell.mortgageValue) {
+      total += cell.mortgageValue;
+    }
+  }
+  return total;
+}
+
+export function getPlayerNetWorth(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string
+): number {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || player.isBankrupt) return 0;
+
+  let total = player.balance;
+  for (const cell of board.cells) {
+    const prop = state.properties[cell.id];
+    if (!prop || prop.ownerId !== playerId) continue;
+
+    if (prop.isMortgaged) {
+      total += cell.mortgageValue ?? 0;
+    } else {
+      total += cell.price ?? 0;
+    }
+    if (prop.houses > 0 && cell.houseCost) {
+      total += prop.houses * cell.houseCost;
+    }
+  }
+  return total;
+}
+
+export function isTradableProperty(
+  state: GameState,
+  board: BoardConfig,
+  ownerId: string,
+  cellId: number
+): boolean {
+  const cell = getCellConfig(board, cellId);
+  const prop = state.properties[cellId];
+  if (!prop || prop.ownerId !== ownerId) return false;
+  if (cell.group && groupHasAnyBuildings(state, board, cell.group)) {
+    return false;
+  }
+  return true;
+}

@@ -1,0 +1,1298 @@
+import {
+  AuctionState,
+  BoardConfig,
+  CardConfig,
+  GameAction,
+  GameLogEntry,
+  GameSettings,
+  GameState,
+  Player,
+  PlayerSetupInput,
+  PropertyState,
+  TradeOffer,
+} from '../types';
+import { getCellConfig, isBuyableCell, UKRAINE_BOARD } from '../config';
+import {
+  calculateRent,
+  canBuildHouse,
+  canMortgageProperty,
+  canSellHouse,
+  canUnmortgageProperty,
+  getUnmortgageCost,
+  isTradableProperty,
+} from './helpers';
+
+export const DEFAULT_GAME_SETTINGS: GameSettings = {
+  startingCash: 1500,
+  salary: 200,
+  enableAuctions: true,
+  doubleRentOnMonopoly: true,
+  freeParkingJackpot: false,
+};
+
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function makeLog(
+  turn: number,
+  text: string,
+  type: GameLogEntry['type'] = 'info'
+): GameLogEntry {
+  return {
+    id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    turn,
+    timestamp: Date.now(),
+    text,
+    type,
+  };
+}
+
+export function createInitialGameState(
+  playerInputs: PlayerSetupInput[],
+  partialSettings?: Partial<GameSettings>,
+  board: BoardConfig = UKRAINE_BOARD,
+  mode: 'LOCAL' | 'ONLINE' = 'LOCAL',
+  roomId = 'LOCAL-ROOM'
+): GameState {
+  if (playerInputs.length < 2 || playerInputs.length > 6) {
+    throw new Error('Кількість гравців має бути від 2 до 6');
+  }
+
+  const settings: GameSettings = {
+    ...DEFAULT_GAME_SETTINGS,
+    ...partialSettings,
+  };
+
+  const players: Player[] = playerInputs.map((input, idx) => ({
+    id: input.id ?? `p-${idx + 1}`,
+    name: input.name.trim() || `Гравець ${idx + 1}`,
+    color: input.color,
+    avatar: input.avatar,
+    balance: settings.startingCash,
+    position: 0,
+    inJail: false,
+    jailTurns: 0,
+    jailFreeCards: 0,
+    isBankrupt: false,
+    isBot: input.isBot,
+    botPersonality: input.botPersonality ?? 'balanced',
+    isConnected: true,
+  }));
+
+  const properties: Record<number, PropertyState> = {};
+  for (const cell of board.cells) {
+    if (isBuyableCell(cell)) {
+      properties[cell.id] = {
+        ownerId: null,
+        houses: 0,
+        isMortgaged: false,
+      };
+    }
+  }
+
+  return {
+    roomId,
+    mode,
+    settings,
+    turnIndex: 0,
+    turnNumber: 1,
+    phase: 'ROLL_DICE',
+    doublesStreak: 0,
+    canRollAgain: false,
+    lastDice: null,
+    previousPosition: null,
+    freeParkingPot: 0,
+    bankHousesLeft: 32,
+    bankHotelsLeft: 12,
+    players,
+    properties,
+    decks: {
+      chance: shuffle(board.chanceCards.map((c) => c.id)),
+      chest: shuffle(board.chestCards.map((c) => c.id)),
+    },
+    lastCard: null,
+    pendingDebt: null,
+    activeAuction: null,
+    activeTrade: null,
+    winnerId: null,
+    logs: [
+      makeLog(
+        1,
+        `Партію розпочато! Першим ходить ${players[0].name}.`,
+        'info'
+      ),
+    ],
+  };
+}
+
+function cloneState(state: GameState): GameState {
+  return structuredClone(state);
+}
+
+function addLog(
+  state: GameState,
+  text: string,
+  type: GameLogEntry['type'] = 'info'
+): void {
+  state.logs.unshift(makeLog(state.turnNumber, text, type));
+  if (state.logs.length > 80) {
+    state.logs.length = 80;
+  }
+}
+
+function getCurrentPlayer(state: GameState): Player {
+  return state.players[state.turnIndex];
+}
+
+function getPlayerById(state: GameState, playerId: string): Player | undefined {
+  return state.players.find((p) => p.id === playerId);
+}
+
+function advanceToNextPlayer(state: GameState): void {
+  const activePlayers = state.players.filter((p) => !p.isBankrupt);
+  if (activePlayers.length <= 1) {
+    state.winnerId = activePlayers[0]?.id ?? null;
+    state.phase = 'GAME_OVER';
+    if (activePlayers[0]) {
+      addLog(
+        state,
+        `🏆 ${activePlayers[0].name} перемагає у грі «Монополія: Міста України»!`,
+        'alert'
+      );
+    }
+    return;
+  }
+
+  let nextIdx = (state.turnIndex + 1) % state.players.length;
+  while (state.players[nextIdx].isBankrupt) {
+    nextIdx = (nextIdx + 1) % state.players.length;
+  }
+
+  state.turnIndex = nextIdx;
+  state.turnNumber += 1;
+  state.doublesStreak = 0;
+  state.canRollAgain = false;
+  state.lastCard = null;
+  state.activeAuction = null;
+  state.activeTrade = null;
+
+  const nextPlayer = state.players[nextIdx];
+  state.phase = nextPlayer.inJail ? 'JAIL_DECISION' : 'ROLL_DICE';
+  addLog(state, `Хід переходить до гравця ${nextPlayer.name}.`, 'info');
+}
+
+function chargePlayerOrCreateDebt(
+  state: GameState,
+  debtorId: string,
+  creditorId: string | 'BANK',
+  amount: number,
+  reason: string
+): void {
+  const debtor = getPlayerById(state, debtorId);
+  if (!debtor || amount <= 0) {
+    state.phase = 'MANAGEMENT';
+    return;
+  }
+
+  if (debtor.balance >= amount) {
+    debtor.balance -= amount;
+    if (creditorId === 'BANK') {
+      if (state.settings.freeParkingJackpot) {
+        state.freeParkingPot += amount;
+      }
+      addLog(state, `${debtor.name} сплачує ${amount} ₴ (${reason}).`, 'money');
+    } else {
+      const creditor = getPlayerById(state, creditorId);
+      if (creditor) {
+        creditor.balance += amount;
+        addLog(
+          state,
+          `${debtor.name} сплачує ${amount} ₴ ренти гравцю ${creditor.name} (${reason}).`,
+          'money'
+        );
+      }
+    }
+    state.phase = 'MANAGEMENT';
+  } else {
+    state.pendingDebt = {
+      debtorId,
+      creditorId,
+      amount,
+      reason,
+      resumePhase: 'MANAGEMENT',
+    };
+    state.phase = 'DEBT_RESOLUTION';
+    addLog(
+      state,
+      `⚠️ У ${debtor.name} недостатньо коштів для сплати ${amount} ₴ (${reason}). Потрібно продати будинки або закласти майно!`,
+      'alert'
+    );
+  }
+}
+
+function sendPlayerToJail(state: GameState, player: Player, reason: string): void {
+  state.previousPosition = player.position;
+  player.position = 10;
+  player.inJail = true;
+  player.jailTurns = 0;
+  state.doublesStreak = 0;
+  state.canRollAgain = false;
+  state.phase = 'MANAGEMENT';
+  addLog(state, `🚔 ${player.name} вирушає до В'язниці (${reason}).`, 'alert');
+}
+
+function startAuctionIfPossible(
+  state: GameState,
+  board: BoardConfig,
+  cellId: number
+): void {
+  const cell = getCellConfig(board, cellId);
+  const totalPlayers = state.players.length;
+  const participantIds: string[] = [];
+
+  for (let offset = 0; offset < totalPlayers; offset++) {
+    const p = state.players[(state.turnIndex + offset) % totalPlayers];
+    if (!p.isBankrupt && p.balance >= 10) {
+      participantIds.push(p.id);
+    }
+  }
+
+  if (participantIds.length === 0) {
+    addLog(
+      state,
+      `Ніхто не має коштів для участі в аукціоні за «${cell.name}».`,
+      'auction'
+    );
+    state.phase = 'MANAGEMENT';
+    return;
+  }
+
+  state.activeAuction = {
+    cellId,
+    currentBid: 0,
+    highestBidderId: null,
+    participantIds,
+    currentBidderId: participantIds[0],
+  };
+  state.phase = 'AUCTION';
+  addLog(
+    state,
+    `🔨 Розпочато аукціон за «${cell.name}» (стартова ставка від 10 ₴)!`,
+    'auction'
+  );
+}
+
+function drawAndApplyCard(
+  state: GameState,
+  board: BoardConfig,
+  player: Player,
+  deckType: 'CHANCE' | 'CHEST'
+): void {
+  const deckArr = deckType === 'CHANCE' ? state.decks.chance : state.decks.chest;
+  const sourceCards =
+    deckType === 'CHANCE' ? board.chanceCards : board.chestCards;
+
+  if (deckArr.length === 0) {
+    deckArr.push(...shuffle(sourceCards.map((c) => c.id)));
+  }
+
+  const cardId = deckArr.shift()!;
+  deckArr.push(cardId);
+
+  const card: CardConfig | undefined = sourceCards.find((c) => c.id === cardId);
+  if (!card) {
+    state.phase = 'MANAGEMENT';
+    return;
+  }
+
+  state.lastCard = card;
+  const deckTitle = deckType === 'CHANCE' ? 'Шанс' : 'Скарбниця';
+  addLog(
+    state,
+    `🃏 ${player.name} тягне картку «${deckTitle}»: ${card.title} — ${card.description}`,
+    'card'
+  );
+
+  switch (card.effect) {
+    case 'GAIN_MONEY': {
+      const amt = card.amount ?? 0;
+      player.balance += amt;
+      state.phase = 'MANAGEMENT';
+      break;
+    }
+    case 'PAY_MONEY': {
+      chargePlayerOrCreateDebt(
+        state,
+        player.id,
+        'BANK',
+        card.amount ?? 0,
+        card.title
+      );
+      break;
+    }
+    case 'PAY_PER_BUILDING': {
+      let housesCount = 0;
+      let hotelsCount = 0;
+      for (const prop of Object.values(state.properties)) {
+        if (prop.ownerId === player.id) {
+          if (prop.houses === 5) hotelsCount += 1;
+          else if (prop.houses > 0) housesCount += prop.houses;
+        }
+      }
+      const totalCost =
+        housesCount * (card.perHouse ?? 25) +
+        hotelsCount * (card.perHotel ?? 100);
+      if (totalCost > 0) {
+        chargePlayerOrCreateDebt(state, player.id, 'BANK', totalCost, card.title);
+      } else {
+        addLog(
+          state,
+          `У ${player.name} немає будівель — платіж 0 ₴.`,
+          'info'
+        );
+        state.phase = 'MANAGEMENT';
+      }
+      break;
+    }
+    case 'MOVE_TO': {
+      const target = card.targetCellId ?? 0;
+      const oldPos = player.position;
+      state.previousPosition = oldPos;
+      if (target < oldPos) {
+        player.balance += state.settings.salary;
+        addLog(
+          state,
+          `${player.name} проходить СТАРТ і отримує +${state.settings.salary} ₴!`,
+          'money'
+        );
+      }
+      player.position = target;
+      resolveLanding(state, board, player);
+      break;
+    }
+    case 'MOVE_STEPS': {
+      const steps = card.steps ?? 0;
+      state.previousPosition = player.position;
+      player.position = (player.position + steps + 40) % 40;
+      resolveLanding(state, board, player);
+      break;
+    }
+    case 'GO_TO_JAIL': {
+      sendPlayerToJail(state, player, card.title);
+      break;
+    }
+    case 'GET_OUT_OF_JAIL_CARD': {
+      player.jailFreeCards += 1;
+      state.phase = 'MANAGEMENT';
+      break;
+    }
+    case 'COLLECT_FROM_PLAYERS': {
+      const perPlayer = card.amount ?? 25;
+      let collected = 0;
+      for (const other of state.players) {
+        if (other.id === player.id || other.isBankrupt) continue;
+        const paid = Math.min(other.balance, perPlayer);
+        other.balance -= paid;
+        collected += paid;
+      }
+      player.balance += collected;
+      addLog(
+        state,
+        `${player.name} отримує загалом ${collected} ₴ від інших гравців.`,
+        'money'
+      );
+      state.phase = 'MANAGEMENT';
+      break;
+    }
+    case 'PAY_TO_PLAYERS': {
+      const perPlayer = card.amount ?? 50;
+      const recipients = state.players.filter(
+        (p) => p.id !== player.id && !p.isBankrupt
+      );
+      const totalNeeded = perPlayer * recipients.length;
+      if (player.balance >= totalNeeded) {
+        player.balance -= totalNeeded;
+        for (const r of recipients) {
+          r.balance += perPlayer;
+        }
+        addLog(
+          state,
+          `${player.name} виплачує по ${perPlayer} ₴ кожному гравцю (разом ${totalNeeded} ₴).`,
+          'money'
+        );
+        state.phase = 'MANAGEMENT';
+      } else {
+        chargePlayerOrCreateDebt(
+          state,
+          player.id,
+          'BANK',
+          totalNeeded,
+          card.title
+        );
+      }
+      break;
+    }
+  }
+}
+
+function resolveLanding(
+  state: GameState,
+  board: BoardConfig,
+  player: Player
+): void {
+  const cell = getCellConfig(board, player.position);
+
+  switch (cell.type) {
+    case 'START':
+    case 'JAIL': {
+      state.phase = 'MANAGEMENT';
+      break;
+    }
+    case 'FREE_PARKING': {
+      if (state.settings.freeParkingJackpot && state.freeParkingPot > 0) {
+        const jackpot = state.freeParkingPot;
+        player.balance += jackpot;
+        state.freeParkingPot = 0;
+        addLog(
+          state,
+          `🎉 ${player.name} зриває банк Безкоштовного паркування: +${jackpot} ₴!`,
+          'money'
+        );
+      }
+      state.phase = 'MANAGEMENT';
+      break;
+    }
+    case 'GO_TO_JAIL': {
+      sendPlayerToJail(state, player, 'Поле «Ідіть до в’язниці»');
+      break;
+    }
+    case 'TAX': {
+      const tax = cell.taxAmount ?? 100;
+      chargePlayerOrCreateDebt(state, player.id, 'BANK', tax, cell.name);
+      break;
+    }
+    case 'CHANCE': {
+      drawAndApplyCard(state, board, player, 'CHANCE');
+      break;
+    }
+    case 'CHEST': {
+      drawAndApplyCard(state, board, player, 'CHEST');
+      break;
+    }
+    case 'STREET':
+    case 'RAILROAD':
+    case 'UTILITY': {
+      const prop = state.properties[cell.id];
+      if (!prop || prop.ownerId === null) {
+        state.phase = 'BUY_DECISION';
+      } else if (prop.ownerId === player.id) {
+        state.phase = 'MANAGEMENT';
+      } else if (prop.isMortgaged) {
+        addLog(
+          state,
+          `${player.name} зупиняється на «${cell.name}», але ділянка під заставою — рента 0 ₴.`,
+          'info'
+        );
+        state.phase = 'MANAGEMENT';
+      } else {
+        const diceSum = state.lastDice
+          ? state.lastDice[0] + state.lastDice[1]
+          : 7;
+        const rent = calculateRent(state, board, cell.id, diceSum);
+        chargePlayerOrCreateDebt(
+          state,
+          player.id,
+          prop.ownerId,
+          rent,
+          `оренда «${cell.name}»`
+        );
+      }
+      break;
+    }
+  }
+}
+
+function finalizeAuctionWinner(
+  state: GameState,
+  board: BoardConfig,
+  auction: AuctionState
+): void {
+  const cell = getCellConfig(board, auction.cellId);
+  if (auction.highestBidderId && auction.currentBid > 0) {
+    const winner = getPlayerById(state, auction.highestBidderId);
+    if (winner && winner.balance >= auction.currentBid) {
+      winner.balance -= auction.currentBid;
+      state.properties[auction.cellId].ownerId = winner.id;
+      addLog(
+        state,
+        `🔨 ${winner.name} виграє аукціон за «${cell.name}» за ${auction.currentBid} ₴!`,
+        'auction'
+      );
+    }
+  } else {
+    addLog(
+      state,
+      `Аукціон за «${cell.name}» завершився без ставок.`,
+      'auction'
+    );
+  }
+  state.activeAuction = null;
+  state.phase = 'MANAGEMENT';
+}
+
+export function applyGameAction(
+  prevState: GameState,
+  action: GameAction,
+  board: BoardConfig = UKRAINE_BOARD
+): GameState {
+  if (prevState.phase === 'GAME_OVER') {
+    return prevState;
+  }
+
+  const state = cloneState(prevState);
+  const currentPlayer = getCurrentPlayer(state);
+
+  switch (action.type) {
+    case 'DISMISS_CARD': {
+      state.lastCard = null;
+      return state;
+    }
+
+    case 'PAY_JAIL_FINE': {
+      if (
+        state.phase !== 'JAIL_DECISION' ||
+        action.playerId !== currentPlayer.id ||
+        !currentPlayer.inJail ||
+        currentPlayer.balance < 50
+      ) {
+        return prevState;
+      }
+      currentPlayer.balance -= 50;
+      if (state.settings.freeParkingJackpot) {
+        state.freeParkingPot += 50;
+      }
+      currentPlayer.inJail = false;
+      currentPlayer.jailTurns = 0;
+      state.phase = 'ROLL_DICE';
+      addLog(
+        state,
+        `🔓 ${currentPlayer.name} сплачує заставу 50 ₴ і виходить із В'язниці.`,
+        'money'
+      );
+      return state;
+    }
+
+    case 'USE_JAIL_CARD': {
+      if (
+        state.phase !== 'JAIL_DECISION' ||
+        action.playerId !== currentPlayer.id ||
+        !currentPlayer.inJail ||
+        currentPlayer.jailFreeCards <= 0
+      ) {
+        return prevState;
+      }
+      currentPlayer.jailFreeCards -= 1;
+      currentPlayer.inJail = false;
+      currentPlayer.jailTurns = 0;
+      state.phase = 'ROLL_DICE';
+      addLog(
+        state,
+        `🎫 ${currentPlayer.name} використовує картку безкоштовного виходу з В'язниці!`,
+        'card'
+      );
+      return state;
+    }
+
+    case 'ROLL_DICE': {
+      if (
+        (state.phase !== 'ROLL_DICE' && state.phase !== 'JAIL_DECISION') ||
+        action.playerId !== currentPlayer.id
+      ) {
+        return prevState;
+      }
+
+      const d1 = action.forcedDice
+        ? action.forcedDice[0]
+        : Math.floor(Math.random() * 6) + 1;
+      const d2 = action.forcedDice
+        ? action.forcedDice[1]
+        : Math.floor(Math.random() * 6) + 1;
+      const sum = d1 + d2;
+      const isDouble = d1 === d2;
+
+      state.lastDice = [d1, d2];
+      state.lastCard = null;
+
+      // Rolling while inside Jail
+      if (currentPlayer.inJail) {
+        if (isDouble) {
+          currentPlayer.inJail = false;
+          currentPlayer.jailTurns = 0;
+          state.canRollAgain = false;
+          state.doublesStreak = 0;
+          state.previousPosition = currentPlayer.position;
+          currentPlayer.position = (currentPlayer.position + sum) % 40;
+          const cell = getCellConfig(board, currentPlayer.position);
+          addLog(
+            state,
+            `🎲 ${currentPlayer.name} викидає дубль (${d1}+${d2}), виходить із В'язниці та переходить на «${cell.name}»!`,
+            'info'
+          );
+          resolveLanding(state, board, currentPlayer);
+          return state;
+        }
+
+        currentPlayer.jailTurns += 1;
+        if (currentPlayer.jailTurns >= 3) {
+          currentPlayer.inJail = false;
+          currentPlayer.jailTurns = 0;
+          state.canRollAgain = false;
+          if (currentPlayer.balance >= 50) {
+            currentPlayer.balance -= 50;
+            if (state.settings.freeParkingJackpot) {
+              state.freeParkingPot += 50;
+            }
+            state.previousPosition = currentPlayer.position;
+            currentPlayer.position = (currentPlayer.position + sum) % 40;
+            const cell = getCellConfig(board, currentPlayer.position);
+            addLog(
+              state,
+              `🎲 ${currentPlayer.name} кидає ${d1}+${d2} (3-тя спроба), примусово сплачує 50 ₴ і переходить на «${cell.name}».`,
+              'money'
+            );
+            resolveLanding(state, board, currentPlayer);
+          } else {
+            addLog(
+              state,
+              `🎲 ${currentPlayer.name} не викинув дубль утретє і повинен сплатити 50 ₴ штрафу.`,
+              'alert'
+            );
+            chargePlayerOrCreateDebt(
+              state,
+              currentPlayer.id,
+              'BANK',
+              50,
+              "штраф за вихід із В'язниці"
+            );
+          }
+          return state;
+        }
+
+        addLog(
+          state,
+          `🎲 ${currentPlayer.name} кидає ${d1}+${d2} — не дубль, залишається у В'язниці (${currentPlayer.jailTurns}/3).`,
+          'info'
+        );
+        state.phase = 'MANAGEMENT';
+        return state;
+      }
+
+      // Normal roll outside Jail
+      if (isDouble) {
+        state.doublesStreak += 1;
+        if (state.doublesStreak >= 3) {
+          addLog(
+            state,
+            `🎲 ${currentPlayer.name} викидає 3-й дубль поспіль (${d1}+${d2})!`,
+            'alert'
+          );
+          sendPlayerToJail(state, currentPlayer, 'перевищення швидкості (3 дублі)');
+          return state;
+        }
+        state.canRollAgain = true;
+      } else {
+        state.doublesStreak = 0;
+        state.canRollAgain = false;
+      }
+
+      const oldPos = currentPlayer.position;
+      state.previousPosition = oldPos;
+      const rawNextPos = oldPos + sum;
+      if (rawNextPos >= 40) {
+        currentPlayer.balance += state.settings.salary;
+        addLog(
+          state,
+          `💸 ${currentPlayer.name} проходить поле СТАРТ і отримує +${state.settings.salary} ₴!`,
+          'money'
+        );
+      }
+
+      currentPlayer.position = rawNextPos % 40;
+      const landedCell = getCellConfig(board, currentPlayer.position);
+      addLog(
+        state,
+        `🎲 ${currentPlayer.name} кидає ${d1} + ${d2} = ${sum}${
+          isDouble ? ' (ДУБЛЬ!)' : ''
+        } → «${landedCell.name}».`,
+        'info'
+      );
+
+      resolveLanding(state, board, currentPlayer);
+      return state;
+    }
+
+    case 'BUY_PROPERTY': {
+      if (
+        state.phase !== 'BUY_DECISION' ||
+        action.playerId !== currentPlayer.id
+      ) {
+        return prevState;
+      }
+      const cell = getCellConfig(board, currentPlayer.position);
+      const prop = state.properties[cell.id];
+      const price = cell.price ?? 0;
+
+      if (!prop || prop.ownerId !== null || currentPlayer.balance < price) {
+        return prevState;
+      }
+
+      currentPlayer.balance -= price;
+      prop.ownerId = currentPlayer.id;
+      state.phase = 'MANAGEMENT';
+      addLog(
+        state,
+        `🏠 ${currentPlayer.name} купує «${cell.name}» за ${price} ₴.`,
+        'property'
+      );
+      return state;
+    }
+
+    case 'DECLINE_PROPERTY': {
+      if (
+        state.phase !== 'BUY_DECISION' ||
+        action.playerId !== currentPlayer.id
+      ) {
+        return prevState;
+      }
+      const cell = getCellConfig(board, currentPlayer.position);
+      addLog(
+        state,
+        `${currentPlayer.name} відмовляється купувати «${cell.name}» за номіналом.`,
+        'info'
+      );
+      if (state.settings.enableAuctions) {
+        startAuctionIfPossible(state, board, cell.id);
+      } else {
+        state.phase = 'MANAGEMENT';
+      }
+      return state;
+    }
+
+    case 'AUCTION_BID': {
+      const auction = state.activeAuction;
+      if (
+        state.phase !== 'AUCTION' ||
+        !auction ||
+        auction.currentBidderId !== action.playerId
+      ) {
+        return prevState;
+      }
+      const bidder = getPlayerById(state, action.playerId);
+      const minBid = Math.max(10, auction.currentBid + 10);
+      if (!bidder || action.amount < minBid || bidder.balance < action.amount) {
+        return prevState;
+      }
+
+      auction.currentBid = action.amount;
+      auction.highestBidderId = bidder.id;
+      const cell = getCellConfig(board, auction.cellId);
+      addLog(
+        state,
+        `🔨 ${bidder.name} піднімає ставку за «${cell.name}» до ${action.amount} ₴.`,
+        'auction'
+      );
+
+      // Filter out other participants who cannot afford the next minimum bid
+      const nextMin = auction.currentBid + 10;
+      auction.participantIds = auction.participantIds.filter((pid) => {
+        if (pid === auction.highestBidderId) return true;
+        const p = getPlayerById(state, pid);
+        return Boolean(p && !p.isBankrupt && p.balance >= nextMin);
+      });
+
+      if (auction.participantIds.length <= 1) {
+        finalizeAuctionWinner(state, board, auction);
+        return state;
+      }
+
+      const currentIdx = auction.participantIds.indexOf(bidder.id);
+      const nextIdx = (currentIdx + 1) % auction.participantIds.length;
+      auction.currentBidderId = auction.participantIds[nextIdx];
+      return state;
+    }
+
+    case 'AUCTION_PASS': {
+      const auction = state.activeAuction;
+      if (
+        state.phase !== 'AUCTION' ||
+        !auction ||
+        auction.currentBidderId !== action.playerId
+      ) {
+        return prevState;
+      }
+      const passer = getPlayerById(state, action.playerId);
+      const currentIdx = auction.participantIds.indexOf(action.playerId);
+      if (currentIdx === -1) return prevState;
+
+      auction.participantIds.splice(currentIdx, 1);
+      if (passer) {
+        addLog(state, `${passer.name} пасує на аукціоні.`, 'auction');
+      }
+
+      if (auction.participantIds.length === 0) {
+        finalizeAuctionWinner(state, board, auction);
+        return state;
+      }
+
+      if (
+        auction.participantIds.length === 1 &&
+        auction.highestBidderId === auction.participantIds[0]
+      ) {
+        finalizeAuctionWinner(state, board, auction);
+        return state;
+      }
+
+      const nextIdx = currentIdx % auction.participantIds.length;
+      auction.currentBidderId = auction.participantIds[nextIdx];
+      return state;
+    }
+
+    case 'BUILD_HOUSE': {
+      if (
+        state.phase !== 'MANAGEMENT' ||
+        action.playerId !== currentPlayer.id
+      ) {
+        return prevState;
+      }
+      const check = canBuildHouse(state, board, action.playerId, action.cellId);
+      if (!check.ok) return prevState;
+
+      const cell = getCellConfig(board, action.cellId);
+      const prop = state.properties[action.cellId];
+      const cost = cell.houseCost ?? 0;
+
+      currentPlayer.balance -= cost;
+      if (prop.houses === 4) {
+        prop.houses = 5;
+        state.bankHotelsLeft -= 1;
+        state.bankHousesLeft += 4;
+        addLog(
+          state,
+          `🏨 ${currentPlayer.name} відкриває ГОТЕЛЬ у місті «${cell.name}» (-${cost} ₴)!`,
+          'property'
+        );
+      } else {
+        prop.houses += 1;
+        state.bankHousesLeft -= 1;
+        addLog(
+          state,
+          `🏗️ ${currentPlayer.name} будує будинок №${prop.houses} у «${cell.name}» (-${cost} ₴).`,
+          'property'
+        );
+      }
+      return state;
+    }
+
+    case 'SELL_HOUSE': {
+      if (
+        state.phase !== 'MANAGEMENT' &&
+        state.phase !== 'DEBT_RESOLUTION' &&
+        state.phase !== 'BUY_DECISION'
+      ) {
+        return prevState;
+      }
+      if (action.playerId !== currentPlayer.id) return prevState;
+
+      const check = canSellHouse(state, board, action.playerId, action.cellId);
+      if (!check.ok) return prevState;
+
+      const cell = getCellConfig(board, action.cellId);
+      const prop = state.properties[action.cellId];
+      const refund = Math.floor((cell.houseCost ?? 0) / 2);
+
+      if (prop.houses === 5) {
+        prop.houses = 4;
+        state.bankHotelsLeft += 1;
+        state.bankHousesLeft = Math.max(0, state.bankHousesLeft - 4);
+        currentPlayer.balance += refund;
+        addLog(
+          state,
+          `${currentPlayer.name} продає готель у «${cell.name}» (+${refund} ₴).`,
+          'property'
+        );
+      } else {
+        prop.houses -= 1;
+        state.bankHousesLeft += 1;
+        currentPlayer.balance += refund;
+        addLog(
+          state,
+          `${currentPlayer.name} продає будинок у «${cell.name}» (+${refund} ₴).`,
+          'property'
+        );
+      }
+      return state;
+    }
+
+    case 'MORTGAGE_PROPERTY': {
+      if (
+        state.phase !== 'MANAGEMENT' &&
+        state.phase !== 'DEBT_RESOLUTION' &&
+        state.phase !== 'BUY_DECISION'
+      ) {
+        return prevState;
+      }
+      if (action.playerId !== currentPlayer.id) return prevState;
+
+      const check = canMortgageProperty(
+        state,
+        board,
+        action.playerId,
+        action.cellId
+      );
+      if (!check.ok) return prevState;
+
+      const cell = getCellConfig(board, action.cellId);
+      const prop = state.properties[action.cellId];
+      const val = cell.mortgageValue ?? 0;
+
+      prop.isMortgaged = true;
+      currentPlayer.balance += val;
+      addLog(
+        state,
+        `🔒 ${currentPlayer.name} закладає «${cell.name}» у банк (+${val} ₴).`,
+        'money'
+      );
+      return state;
+    }
+
+    case 'UNMORTGAGE_PROPERTY': {
+      if (
+        state.phase !== 'MANAGEMENT' ||
+        action.playerId !== currentPlayer.id
+      ) {
+        return prevState;
+      }
+      const check = canUnmortgageProperty(
+        state,
+        board,
+        action.playerId,
+        action.cellId
+      );
+      if (!check.ok) return prevState;
+
+      const cell = getCellConfig(board, action.cellId);
+      const prop = state.properties[action.cellId];
+      const cost = getUnmortgageCost(cell);
+
+      currentPlayer.balance -= cost;
+      prop.isMortgaged = false;
+      addLog(
+        state,
+        `🔓 ${currentPlayer.name} викуповує «${cell.name}» із застави (-${cost} ₴).`,
+        'property'
+      );
+      return state;
+    }
+
+    case 'PAY_PENDING_DEBT': {
+      const debt = state.pendingDebt;
+      if (
+        state.phase !== 'DEBT_RESOLUTION' ||
+        !debt ||
+        action.playerId !== debt.debtorId
+      ) {
+        return prevState;
+      }
+      const debtor = getPlayerById(state, debt.debtorId);
+      if (!debtor || debtor.balance < debt.amount) {
+        return prevState;
+      }
+
+      debtor.balance -= debt.amount;
+      if (debt.creditorId === 'BANK') {
+        if (state.settings.freeParkingJackpot) {
+          state.freeParkingPot += debt.amount;
+        }
+      } else {
+        const creditor = getPlayerById(state, debt.creditorId);
+        if (creditor) {
+          creditor.balance += debt.amount;
+        }
+      }
+
+      addLog(
+        state,
+        `✅ ${debtor.name} погашає борг у розмірі ${debt.amount} ₴ (${debt.reason}).`,
+        'money'
+      );
+      state.pendingDebt = null;
+      state.phase = 'MANAGEMENT';
+      return state;
+    }
+
+    case 'DECLARE_BANKRUPTCY': {
+      const debt = state.pendingDebt;
+      if (
+        state.phase !== 'DEBT_RESOLUTION' ||
+        !debt ||
+        action.playerId !== debt.debtorId
+      ) {
+        return prevState;
+      }
+      const debtor = getPlayerById(state, debt.debtorId);
+      if (!debtor) return prevState;
+
+      // Liquidate all buildings at 50%
+      for (const cell of board.cells) {
+        const prop = state.properties[cell.id];
+        if (!prop || prop.ownerId !== debtor.id || prop.houses <= 0) continue;
+        const refund = prop.houses * Math.floor((cell.houseCost ?? 0) / 2);
+        if (prop.houses === 5) {
+          state.bankHotelsLeft += 1;
+        } else {
+          state.bankHousesLeft += prop.houses;
+        }
+        prop.houses = 0;
+        debtor.balance += refund;
+      }
+
+      if (debt.creditorId !== 'BANK') {
+        const creditor = getPlayerById(state, debt.creditorId);
+        if (creditor) {
+          creditor.balance += debtor.balance;
+          creditor.jailFreeCards += debtor.jailFreeCards;
+          for (const prop of Object.values(state.properties)) {
+            if (prop.ownerId === debtor.id) {
+              prop.ownerId = creditor.id;
+            }
+          }
+          addLog(
+            state,
+            `💥 ${debtor.name} оголошує БАНКРУТСТВО! Усі активи та ${debtor.balance} ₴ переходять до ${creditor.name}.`,
+            'alert'
+          );
+        }
+      } else {
+        for (const prop of Object.values(state.properties)) {
+          if (prop.ownerId === debtor.id) {
+            prop.ownerId = null;
+            prop.houses = 0;
+            prop.isMortgaged = false;
+          }
+        }
+        addLog(
+          state,
+          `💥 ${debtor.name} банкрутує перед Банком! Усі його міста знову стають вільними.`,
+          'alert'
+        );
+      }
+
+      debtor.balance = 0;
+      debtor.jailFreeCards = 0;
+      debtor.isBankrupt = true;
+      state.pendingDebt = null;
+
+      advanceToNextPlayer(state);
+      return state;
+    }
+
+    case 'PROPOSE_TRADE': {
+      if (
+        (state.phase !== 'MANAGEMENT' && state.phase !== 'DEBT_RESOLUTION') ||
+        action.playerId !== currentPlayer.id
+      ) {
+        return prevState;
+      }
+
+      const {
+        toPlayerId,
+        offerCash,
+        requestCash,
+        offerPropertyIds,
+        requestPropertyIds,
+        offerJailCards,
+        requestJailCards,
+      } = action.offer;
+
+      const partner = getPlayerById(state, toPlayerId);
+      if (
+        !partner ||
+        partner.isBankrupt ||
+        partner.id === currentPlayer.id ||
+        offerCash < 0 ||
+        requestCash < 0 ||
+        offerJailCards < 0 ||
+        requestJailCards < 0
+      ) {
+        return prevState;
+      }
+
+      if (
+        currentPlayer.balance < offerCash ||
+        partner.balance < requestCash ||
+        currentPlayer.jailFreeCards < offerJailCards ||
+        partner.jailFreeCards < requestJailCards
+      ) {
+        return prevState;
+      }
+
+      const validOffered = offerPropertyIds.every((cid) =>
+        isTradableProperty(state, board, currentPlayer.id, cid)
+      );
+      const validRequested = requestPropertyIds.every((cid) =>
+        isTradableProperty(state, board, partner.id, cid)
+      );
+      if (!validOffered || !validRequested) {
+        return prevState;
+      }
+
+      const hasAnything =
+        offerCash > 0 ||
+        requestCash > 0 ||
+        offerPropertyIds.length > 0 ||
+        requestPropertyIds.length > 0 ||
+        offerJailCards > 0 ||
+        requestJailCards > 0;
+      if (!hasAnything) return prevState;
+
+      const trade: TradeOffer = {
+        id: `trade-${Date.now()}`,
+        fromPlayerId: currentPlayer.id,
+        toPlayerId: partner.id,
+        offerCash,
+        requestCash,
+        offerPropertyIds: [...new Set(offerPropertyIds)],
+        requestPropertyIds: [...new Set(requestPropertyIds)],
+        offerJailCards,
+        requestJailCards,
+      };
+
+      state.activeTrade = trade;
+      state.phase = 'TRADE_OFFER';
+      addLog(
+        state,
+        `🤝 ${currentPlayer.name} пропонує угоду обміну гравцю ${partner.name}.`,
+        'trade'
+      );
+      return state;
+    }
+
+    case 'ACCEPT_TRADE': {
+      const trade = state.activeTrade;
+      if (
+        state.phase !== 'TRADE_OFFER' ||
+        !trade ||
+        action.playerId !== trade.toPlayerId
+      ) {
+        return prevState;
+      }
+      const initiator = getPlayerById(state, trade.fromPlayerId);
+      const recipient = getPlayerById(state, trade.toPlayerId);
+      if (!initiator || !recipient) return prevState;
+
+      if (
+        initiator.balance < trade.offerCash ||
+        recipient.balance < trade.requestCash
+      ) {
+        state.activeTrade = null;
+        state.phase = state.pendingDebt ? 'DEBT_RESOLUTION' : 'MANAGEMENT';
+        return state;
+      }
+
+      initiator.balance =
+        initiator.balance - trade.offerCash + trade.requestCash;
+      recipient.balance =
+        recipient.balance - trade.requestCash + trade.offerCash;
+
+      initiator.jailFreeCards =
+        initiator.jailFreeCards - trade.offerJailCards + trade.requestJailCards;
+      recipient.jailFreeCards =
+        recipient.jailFreeCards - trade.requestJailCards + trade.offerJailCards;
+
+      for (const cid of trade.offerPropertyIds) {
+        if (state.properties[cid]?.ownerId === initiator.id) {
+          state.properties[cid].ownerId = recipient.id;
+        }
+      }
+      for (const cid of trade.requestPropertyIds) {
+        if (state.properties[cid]?.ownerId === recipient.id) {
+          state.properties[cid].ownerId = initiator.id;
+        }
+      }
+
+      addLog(
+        state,
+        `🤝 ${recipient.name} приймає пропозицію обміну від ${initiator.name}!`,
+        'trade'
+      );
+      state.activeTrade = null;
+      state.phase = state.pendingDebt ? 'DEBT_RESOLUTION' : 'MANAGEMENT';
+      return state;
+    }
+
+    case 'REJECT_TRADE': {
+      const trade = state.activeTrade;
+      if (
+        state.phase !== 'TRADE_OFFER' ||
+        !trade ||
+        action.playerId !== trade.toPlayerId
+      ) {
+        return prevState;
+      }
+      const recipient = getPlayerById(state, trade.toPlayerId);
+      if (recipient) {
+        addLog(
+          state,
+          `${recipient.name} відхиляє пропозицію обміну.`,
+          'trade'
+        );
+      }
+      state.activeTrade = null;
+      state.phase = state.pendingDebt ? 'DEBT_RESOLUTION' : 'MANAGEMENT';
+      return state;
+    }
+
+    case 'CANCEL_TRADE': {
+      const trade = state.activeTrade;
+      if (
+        state.phase !== 'TRADE_OFFER' ||
+        !trade ||
+        action.playerId !== trade.fromPlayerId
+      ) {
+        return prevState;
+      }
+      state.activeTrade = null;
+      state.phase = state.pendingDebt ? 'DEBT_RESOLUTION' : 'MANAGEMENT';
+      return state;
+    }
+
+    case 'END_TURN': {
+      if (
+        state.phase !== 'MANAGEMENT' ||
+        action.playerId !== currentPlayer.id
+      ) {
+        return prevState;
+      }
+
+      if (state.canRollAgain && !currentPlayer.inJail) {
+        state.canRollAgain = false;
+        state.phase = 'ROLL_DICE';
+        addLog(
+          state,
+          `🎲 ${currentPlayer.name} отримує додатковий кидок за дубль!`,
+          'info'
+        );
+        return state;
+      }
+
+      advanceToNextPlayer(state);
+      return state;
+    }
+  }
+}

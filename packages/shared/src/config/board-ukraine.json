@@ -1,0 +1,597 @@
+{
+  "id": "ukraine-cities",
+  "title": "Монополія: Міста України",
+  "currencySymbol": "₴",
+  "cells": [
+    {
+      "id": 0,
+      "name": "СТАРТ",
+      "shortName": "СТАРТ",
+      "type": "START"
+    },
+    {
+      "id": 1,
+      "name": "Ужгород",
+      "shortName": "Ужгород",
+      "region": "Закарпаття",
+      "type": "STREET",
+      "group": "brown",
+      "price": 60,
+      "mortgageValue": 30,
+      "houseCost": 50,
+      "rent": [2, 10, 30, 90, 160, 250]
+    },
+    {
+      "id": 2,
+      "name": "Скарбниця",
+      "shortName": "Скарб",
+      "type": "CHEST"
+    },
+    {
+      "id": 3,
+      "name": "Чернівці",
+      "shortName": "Чернівці",
+      "region": "Буковина",
+      "type": "STREET",
+      "group": "brown",
+      "price": 60,
+      "mortgageValue": 30,
+      "houseCost": 50,
+      "rent": [4, 20, 60, 180, 320, 450]
+    },
+    {
+      "id": 4,
+      "name": "Податок на доходи",
+      "shortName": "Податок",
+      "type": "TAX",
+      "taxAmount": 200
+    },
+    {
+      "id": 5,
+      "name": "Київ-Пасажирський",
+      "shortName": "Київ-Пас",
+      "region": "Транспорт",
+      "type": "RAILROAD",
+      "price": 200,
+      "mortgageValue": 100,
+      "rent": [25, 50, 100, 200]
+    },
+    {
+      "id": 6,
+      "name": "Тернопіль",
+      "shortName": "Тернопіль",
+      "region": "Поділля",
+      "type": "STREET",
+      "group": "lightBlue",
+      "price": 100,
+      "mortgageValue": 50,
+      "houseCost": 50,
+      "rent": [6, 30, 90, 270, 400, 550]
+    },
+    {
+      "id": 7,
+      "name": "Шанс",
+      "shortName": "Шанс",
+      "type": "CHANCE"
+    },
+    {
+      "id": 8,
+      "name": "Луцьк",
+      "shortName": "Луцьк",
+      "region": "Волинь",
+      "type": "STREET",
+      "group": "lightBlue",
+      "price": 100,
+      "mortgageValue": 50,
+      "houseCost": 50,
+      "rent": [6, 30, 90, 270, 400, 550]
+    },
+    {
+      "id": 9,
+      "name": "Івано-Франківськ",
+      "shortName": "Франківськ",
+      "region": "Прикарпаття",
+      "type": "STREET",
+      "group": "lightBlue",
+      "price": 120,
+      "mortgageValue": 60,
+      "houseCost": 50,
+      "rent": [8, 40, 100, 300, 450, 600]
+    },
+    {
+      "id": 10,
+      "name": "В'язниця / Екскурсія",
+      "shortName": "В'язниця",
+      "type": "JAIL"
+    },
+    {
+      "id": 11,
+      "name": "Вінниця",
+      "shortName": "Вінниця",
+      "region": "Поділля",
+      "type": "STREET",
+      "group": "pink",
+      "price": 140,
+      "mortgageValue": 70,
+      "houseCost": 100,
+      "rent": [10, 50, 150, 450, 625, 750]
+    },
+    {
+      "id": 12,
+      "name": "Укренерго",
+      "shortName": "Енерго",
+      "region": "Інфраструктура",
+      "type": "UTILITY",
+      "price": 150,
+      "mortgageValue": 75
+    },
+    {
+      "id": 13,
+      "name": "Полтава",
+      "shortName": "Полтава",
+      "region": "Наддніпрянщина",
+      "type": "STREET",
+      "group": "pink",
+      "price": 140,
+      "mortgageValue": 70,
+      "houseCost": 100,
+      "rent": [10, 50, 150, 450, 625, 750]
+    },
+    {
+      "id": 14,
+      "name": "Чернігів",
+      "shortName": "Чернігів",
+      "region": "Сіверщина",
+      "type": "STREET",
+      "group": "pink",
+      "price": 160,
+      "mortgageValue": 80,
+      "houseCost": 100,
+      "rent": [12, 60, 180, 500, 700, 900]
+    },
+    {
+      "id": 15,
+      "name": "Львівський вокзал",
+      "shortName": "Львів-Зал",
+      "region": "Транспорт",
+      "type": "RAILROAD",
+      "price": 200,
+      "mortgageValue": 100,
+      "rent": [25, 50, 100, 200]
+    },
+    {
+      "id": 16,
+      "name": "Миколаїв",
+      "shortName": "Миколаїв",
+      "region": "Південь",
+      "type": "STREET",
+      "group": "orange",
+      "price": 180,
+      "mortgageValue": 90,
+      "houseCost": 100,
+      "rent": [14, 70, 200, 550, 750, 950]
+    },
+    {
+      "id": 17,
+      "name": "Скарбниця",
+      "shortName": "Скарб",
+      "type": "CHEST"
+    },
+    {
+      "id": 18,
+      "name": "Херсон",
+      "shortName": "Херсон",
+      "region": "Таврія",
+      "type": "STREET",
+      "group": "orange",
+      "price": 180,
+      "mortgageValue": 90,
+      "houseCost": 100,
+      "rent": [14, 70, 200, 550, 750, 950]
+    },
+    {
+      "id": 19,
+      "name": "Запоріжжя",
+      "shortName": "Запоріжжя",
+      "region": "Хортиця",
+      "type": "STREET",
+      "group": "orange",
+      "price": 200,
+      "mortgageValue": 100,
+      "houseCost": 100,
+      "rent": [16, 80, 220, 600, 800, 1000]
+    },
+    {
+      "id": 20,
+      "name": "Безкоштовне паркування",
+      "shortName": "Паркінг",
+      "type": "FREE_PARKING"
+    },
+    {
+      "id": 21,
+      "name": "Суми",
+      "shortName": "Суми",
+      "region": "Слобожанщина",
+      "type": "STREET",
+      "group": "red",
+      "price": 220,
+      "mortgageValue": 110,
+      "houseCost": 150,
+      "rent": [18, 90, 250, 700, 875, 1050]
+    },
+    {
+      "id": 22,
+      "name": "Шанс",
+      "shortName": "Шанс",
+      "type": "CHANCE"
+    },
+    {
+      "id": 23,
+      "name": "Черкаси",
+      "shortName": "Черкаси",
+      "region": "Наддніпрянщина",
+      "type": "STREET",
+      "group": "red",
+      "price": 220,
+      "mortgageValue": 110,
+      "houseCost": 150,
+      "rent": [18, 90, 250, 700, 875, 1050]
+    },
+    {
+      "id": 24,
+      "name": "Кривий Ріг",
+      "shortName": "Кривий Ріг",
+      "region": "Кривбас",
+      "type": "STREET",
+      "group": "red",
+      "price": 240,
+      "mortgageValue": 120,
+      "houseCost": 150,
+      "rent": [20, 100, 300, 750, 925, 1100]
+    },
+    {
+      "id": 25,
+      "name": "Одеський порт",
+      "shortName": "Порт Одеса",
+      "region": "Транспорт",
+      "type": "RAILROAD",
+      "price": 200,
+      "mortgageValue": 100,
+      "rent": [25, 50, 100, 200]
+    },
+    {
+      "id": 26,
+      "name": "Ялта",
+      "shortName": "Ялта",
+      "region": "Крим",
+      "type": "STREET",
+      "group": "yellow",
+      "price": 260,
+      "mortgageValue": 130,
+      "houseCost": 150,
+      "rent": [22, 110, 330, 800, 975, 1150]
+    },
+    {
+      "id": 27,
+      "name": "Маріуполь",
+      "shortName": "Маріуполь",
+      "region": "Приазов'я",
+      "type": "STREET",
+      "group": "yellow",
+      "price": 260,
+      "mortgageValue": 130,
+      "houseCost": 150,
+      "rent": [22, 110, 330, 800, 975, 1150]
+    },
+    {
+      "id": 28,
+      "name": "Водоканал",
+      "shortName": "Вода",
+      "region": "Інфраструктура",
+      "type": "UTILITY",
+      "price": 150,
+      "mortgageValue": 75
+    },
+    {
+      "id": 29,
+      "name": "Дніпро",
+      "shortName": "Дніпро",
+      "region": "Придніпров'я",
+      "type": "STREET",
+      "group": "yellow",
+      "price": 280,
+      "mortgageValue": 140,
+      "houseCost": 150,
+      "rent": [24, 120, 360, 850, 1025, 1200]
+    },
+    {
+      "id": 30,
+      "name": "Ідіть до в'язниці",
+      "shortName": "Арешт",
+      "type": "GO_TO_JAIL"
+    },
+    {
+      "id": 31,
+      "name": "Харків",
+      "shortName": "Харків",
+      "region": "Слобожанщина",
+      "type": "STREET",
+      "group": "green",
+      "price": 300,
+      "mortgageValue": 150,
+      "houseCost": 200,
+      "rent": [26, 130, 390, 900, 1100, 1275]
+    },
+    {
+      "id": 32,
+      "name": "Одеса",
+      "shortName": "Одеса",
+      "region": "Причорномор'я",
+      "type": "STREET",
+      "group": "green",
+      "price": 300,
+      "mortgageValue": 150,
+      "houseCost": 200,
+      "rent": [26, 130, 390, 900, 1100, 1275]
+    },
+    {
+      "id": 33,
+      "name": "Скарбниця",
+      "shortName": "Скарб",
+      "type": "CHEST"
+    },
+    {
+      "id": 34,
+      "name": "Львів",
+      "shortName": "Львів",
+      "region": "Галичина",
+      "type": "STREET",
+      "group": "green",
+      "price": 320,
+      "mortgageValue": 160,
+      "houseCost": 200,
+      "rent": [28, 150, 450, 1000, 1200, 1400]
+    },
+    {
+      "id": 35,
+      "name": "Аеропорт «Бориспіль»",
+      "shortName": "Бориспіль",
+      "region": "Транспорт",
+      "type": "RAILROAD",
+      "price": 200,
+      "mortgageValue": 100,
+      "rent": [25, 50, 100, 200]
+    },
+    {
+      "id": 36,
+      "name": "Шанс",
+      "shortName": "Шанс",
+      "type": "CHANCE"
+    },
+    {
+      "id": 37,
+      "name": "Буковель",
+      "shortName": "Буковель",
+      "region": "Карпати",
+      "type": "STREET",
+      "group": "darkBlue",
+      "price": 350,
+      "mortgageValue": 175,
+      "houseCost": 200,
+      "rent": [35, 175, 500, 1100, 1300, 1500]
+    },
+    {
+      "id": 38,
+      "name": "Податок на розкіш",
+      "shortName": "Розкіш",
+      "type": "TAX",
+      "taxAmount": 100
+    },
+    {
+      "id": 39,
+      "name": "Київ",
+      "shortName": "Київ",
+      "region": "Столиця",
+      "type": "STREET",
+      "group": "darkBlue",
+      "price": 400,
+      "mortgageValue": 200,
+      "houseCost": 200,
+      "rent": [50, 200, 600, 1400, 1700, 2000]
+    }
+  ],
+  "chanceCards": [
+    {
+      "id": 1,
+      "deck": "CHANCE",
+      "title": "Швидкісний Інтерсіті+",
+      "description": "Вирушайте на поле СТАРТ та отримайте 200 ₴.",
+      "effect": "MOVE_TO",
+      "targetCellId": 0
+    },
+    {
+      "id": 2,
+      "deck": "CHANCE",
+      "title": "Діловий візит до столиці",
+      "description": "Вирушайте просто до Києва.",
+      "effect": "MOVE_TO",
+      "targetCellId": 39
+    },
+    {
+      "id": 3,
+      "deck": "CHANCE",
+      "title": "Кава у Львові",
+      "description": "Подорожуйте до Львова. Якщо пройдете СТАРТ — отримайте 200 ₴.",
+      "effect": "MOVE_TO",
+      "targetCellId": 34
+    },
+    {
+      "id": 4,
+      "deck": "CHANCE",
+      "title": "Фестиваль фонтанів",
+      "description": "Вирушайте до Вінниці. Якщо пройдете СТАРТ — отримайте 200 ₴.",
+      "effect": "MOVE_TO",
+      "targetCellId": 11
+    },
+    {
+      "id": 5,
+      "deck": "CHANCE",
+      "title": "Затор на трасі",
+      "description": "Поверніться на 3 клітинки назад.",
+      "effect": "MOVE_STEPS",
+      "steps": -3
+    },
+    {
+      "id": 6,
+      "deck": "CHANCE",
+      "title": "Дивіденди ІТ-компанії",
+      "description": "Банк виплачує вам дивіденди у розмірі 100 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 100
+    },
+    {
+      "id": 7,
+      "deck": "CHANCE",
+      "title": "Виграш у тендері",
+      "description": "Ваш будівельний проєкт переміг! Отримайте 150 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 150
+    },
+    {
+      "id": 8,
+      "deck": "CHANCE",
+      "title": "Штраф за перевищення швидкості",
+      "description": "Камера автофіксації зафіксувала порушення. Сплатіть 50 ₴.",
+      "effect": "PAY_MONEY",
+      "amount": 50
+    },
+    {
+      "id": 9,
+      "deck": "CHANCE",
+      "title": "Капітальний ремонт нерухомості",
+      "description": "Сплатіть по 25 ₴ за кожен будинок та по 100 ₴ за кожен готель.",
+      "effect": "PAY_PER_BUILDING",
+      "perHouse": 25,
+      "perHotel": 100
+    },
+    {
+      "id": 10,
+      "deck": "CHANCE",
+      "title": "Перевірка податкової",
+      "description": "Негайно вирушайте до В'язниці. Поле СТАРТ не зараховується.",
+      "effect": "GO_TO_JAIL"
+    },
+    {
+      "id": 11,
+      "deck": "CHANCE",
+      "title": "Порука адвоката",
+      "description": "Картка «Звільнення з в'язниці». Можна зберегти або продати.",
+      "effect": "GET_OUT_OF_JAIL_CARD"
+    },
+    {
+      "id": 12,
+      "deck": "CHANCE",
+      "title": "Голова бізнес-асоціації",
+      "description": "Вас обрали головою ради! Сплатіть кожному гравцю по 50 ₴.",
+      "effect": "PAY_TO_PLAYERS",
+      "amount": 50
+    }
+  ],
+  "chestCards": [
+    {
+      "id": 101,
+      "deck": "CHEST",
+      "title": "Помилка банку на вашу користь",
+      "description": "Кешбек та перерахунок рахунку! Отримайте 200 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 200
+    },
+    {
+      "id": 102,
+      "deck": "CHEST",
+      "title": "Повернення податкової знижки",
+      "description": "Держава повернула переплату податків. Отримайте 100 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 100
+    },
+    {
+      "id": 103,
+      "deck": "CHEST",
+      "title": "Грант на розвиток бізнесу",
+      "description": "Ви отримали грант для підприємців: +120 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 120
+    },
+    {
+      "id": 104,
+      "deck": "CHEST",
+      "title": "День народження!",
+      "description": "Кожен активний гравець дарує вам по 25 ₴.",
+      "effect": "COLLECT_FROM_PLAYERS",
+      "amount": 25
+    },
+    {
+      "id": 105,
+      "deck": "CHEST",
+      "title": "Продаж акцій",
+      "description": "Вдала угода на фондовому ринку приносить вам 50 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 50
+    },
+    {
+      "id": 106,
+      "deck": "CHEST",
+      "title": "Приватна клініка",
+      "description": "Плановий медичний чекап. Сплатіть 50 ₴.",
+      "effect": "PAY_MONEY",
+      "amount": 50
+    },
+    {
+      "id": 107,
+      "deck": "CHEST",
+      "title": "Страхування майна",
+      "description": "Щорічний страховий платіж становить 100 ₴.",
+      "effect": "PAY_MONEY",
+      "amount": 100
+    },
+    {
+      "id": 108,
+      "deck": "CHEST",
+      "title": "Благоустрій вулиць",
+      "description": "Сплатіть внесок на ремонт доріг: 40 ₴ за кожен будинок і 115 ₴ за готель.",
+      "effect": "PAY_PER_BUILDING",
+      "perHouse": 40,
+      "perHotel": 115
+    },
+    {
+      "id": 109,
+      "deck": "CHEST",
+      "title": "Новий фінансовий рік",
+      "description": "Перейдіть на поле СТАРТ та отримайте 200 ₴.",
+      "effect": "MOVE_TO",
+      "targetCellId": 0
+    },
+    {
+      "id": 110,
+      "deck": "CHEST",
+      "title": "Підозра у махінаціях",
+      "description": "Вирушайте просто до В'язниці без нарахування за СТАРТ.",
+      "effect": "GO_TO_JAIL"
+    },
+    {
+      "id": 111,
+      "deck": "CHEST",
+      "title": "Амністія",
+      "description": "Картка «Безкоштовний вихід із в'язниці». Зберігається у вас.",
+      "effect": "GET_OUT_OF_JAIL_CARD"
+    },
+    {
+      "id": 112,
+      "deck": "CHEST",
+      "title": "Відпочинок у Буковелі",
+      "description": "Оплата гірськолижного туру — сплатіть 75 ₴.",
+      "effect": "PAY_MONEY",
+      "amount": 75
+    }
+  ]
+}

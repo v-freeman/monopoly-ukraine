@@ -1,0 +1,213 @@
+export type ColorGroup =
+  | 'brown'
+  | 'lightBlue'
+  | 'pink'
+  | 'orange'
+  | 'red'
+  | 'yellow'
+  | 'green'
+  | 'darkBlue';
+
+export type CellType =
+  | 'START'
+  | 'STREET'
+  | 'RAILROAD'
+  | 'UTILITY'
+  | 'TAX'
+  | 'CHANCE'
+  | 'CHEST'
+  | 'JAIL'
+  | 'FREE_PARKING'
+  | 'GO_TO_JAIL';
+
+export interface CellConfig {
+  id: number;
+  name: string;
+  shortName: string;
+  region?: string;
+  type: CellType;
+  group?: ColorGroup;
+  price?: number;
+  mortgageValue?: number;
+  houseCost?: number;
+  /** [base, 1 house, 2 houses, 3 houses, 4 houses, hotel] for STREET; [1..4 owned] for RAILROAD */
+  rent?: number[];
+  taxAmount?: number;
+}
+
+export type CardEffectType =
+  | 'GAIN_MONEY'
+  | 'PAY_MONEY'
+  | 'PAY_PER_BUILDING'
+  | 'MOVE_TO'
+  | 'MOVE_STEPS'
+  | 'GO_TO_JAIL'
+  | 'GET_OUT_OF_JAIL_CARD'
+  | 'COLLECT_FROM_PLAYERS'
+  | 'PAY_TO_PLAYERS';
+
+export interface CardConfig {
+  id: number;
+  deck: 'CHANCE' | 'CHEST';
+  title: string;
+  description: string;
+  effect: CardEffectType;
+  amount?: number;
+  perHouse?: number;
+  perHotel?: number;
+  targetCellId?: number;
+  steps?: number;
+}
+
+export interface BoardConfig {
+  id: string;
+  title: string;
+  currencySymbol: string;
+  cells: CellConfig[];
+  chanceCards: CardConfig[];
+  chestCards: CardConfig[];
+}
+
+export interface GameSettings {
+  startingCash: number;
+  salary: number;
+  enableAuctions: boolean;
+  doubleRentOnMonopoly: boolean;
+  freeParkingJackpot: boolean;
+}
+
+export type BotPersonality = 'balanced' | 'aggressive' | 'cautious';
+
+export interface Player {
+  id: string;
+  name: string;
+  color: string;
+  avatar: string;
+  balance: number;
+  position: number;
+  inJail: boolean;
+  jailTurns: number;
+  jailFreeCards: number;
+  isBankrupt: boolean;
+  isBot: boolean;
+  botPersonality?: BotPersonality;
+  isConnected: boolean;
+}
+
+export interface PropertyState {
+  ownerId: string | null;
+  /** 0 = no buildings, 1..4 = houses, 5 = hotel */
+  houses: number;
+  isMortgaged: boolean;
+}
+
+export interface PendingDebt {
+  debtorId: string;
+  creditorId: string | 'BANK';
+  amount: number;
+  reason: string;
+  /** Phase to return to once debt is paid */
+  resumePhase: 'MANAGEMENT' | 'END_TURN_AUTO';
+}
+
+export interface AuctionState {
+  cellId: number;
+  currentBid: number;
+  highestBidderId: string | null;
+  /** Players still participating in bidding */
+  participantIds: string[];
+  /** Whose turn it is to bid or pass in the auction */
+  currentBidderId: string;
+}
+
+export interface TradeOffer {
+  id: string;
+  fromPlayerId: string;
+  toPlayerId: string;
+  offerCash: number;
+  requestCash: number;
+  offerPropertyIds: number[];
+  requestPropertyIds: number[];
+  offerJailCards: number;
+  requestJailCards: number;
+}
+
+export type TurnPhase =
+  | 'JAIL_DECISION'
+  | 'ROLL_DICE'
+  | 'BUY_DECISION'
+  | 'AUCTION'
+  | 'DEBT_RESOLUTION'
+  | 'TRADE_OFFER'
+  | 'MANAGEMENT'
+  | 'GAME_OVER';
+
+export interface GameLogEntry {
+  id: string;
+  turn: number;
+  timestamp: number;
+  text: string;
+  type: 'info' | 'money' | 'property' | 'card' | 'alert' | 'trade' | 'auction';
+}
+
+export interface GameState {
+  roomId: string;
+  mode: 'LOCAL' | 'ONLINE';
+  settings: GameSettings;
+  turnIndex: number;
+  turnNumber: number;
+  phase: TurnPhase;
+  doublesStreak: number;
+  canRollAgain: boolean;
+  lastDice: [number, number] | null;
+  previousPosition: number | null;
+  freeParkingPot: number;
+  bankHousesLeft: number;
+  bankHotelsLeft: number;
+  players: Player[];
+  properties: Record<number, PropertyState>;
+  decks: {
+    chance: number[];
+    chest: number[];
+  };
+  lastCard: CardConfig | null;
+  pendingDebt: PendingDebt | null;
+  activeAuction: AuctionState | null;
+  activeTrade: TradeOffer | null;
+  winnerId: string | null;
+  logs: GameLogEntry[];
+}
+
+export interface PlayerSetupInput {
+  id?: string;
+  name: string;
+  color: string;
+  avatar: string;
+  isBot: boolean;
+  botPersonality?: BotPersonality;
+}
+
+export type GameAction =
+  | { type: 'ROLL_DICE'; playerId: string; forcedDice?: [number, number] }
+  | { type: 'PAY_JAIL_FINE'; playerId: string }
+  | { type: 'USE_JAIL_CARD'; playerId: string }
+  | { type: 'BUY_PROPERTY'; playerId: string }
+  | { type: 'DECLINE_PROPERTY'; playerId: string }
+  | { type: 'AUCTION_BID'; playerId: string; amount: number }
+  | { type: 'AUCTION_PASS'; playerId: string }
+  | { type: 'BUILD_HOUSE'; playerId: string; cellId: number }
+  | { type: 'SELL_HOUSE'; playerId: string; cellId: number }
+  | { type: 'MORTGAGE_PROPERTY'; playerId: string; cellId: number }
+  | { type: 'UNMORTGAGE_PROPERTY'; playerId: string; cellId: number }
+  | { type: 'PAY_PENDING_DEBT'; playerId: string }
+  | { type: 'DECLARE_BANKRUPTCY'; playerId: string }
+  | {
+      type: 'PROPOSE_TRADE';
+      playerId: string;
+      offer: Omit<TradeOffer, 'id' | 'fromPlayerId'>;
+    }
+  | { type: 'ACCEPT_TRADE'; playerId: string }
+  | { type: 'REJECT_TRADE'; playerId: string }
+  | { type: 'CANCEL_TRADE'; playerId: string }
+  | { type: 'DISMISS_CARD'; playerId: string }
+  | { type: 'END_TURN'; playerId: string };

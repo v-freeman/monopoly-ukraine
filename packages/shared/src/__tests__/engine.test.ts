@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyGameAction,
+  calculateRent,
+  canBuildHouse,
+  computeNextBotAction,
+  createInitialGameState,
+  UKRAINE_BOARD,
+} from '../index';
+
+const SAMPLE_PLAYERS = [
+  { name: 'Олена', color: '#EF4444', avatar: 'car', isBot: false },
+  { name: 'Богдан', color: '#3B82F6', avatar: 'ship', isBot: true },
+  { name: 'Софія', color: '#10B981', avatar: 'plane', isBot: true },
+];
+
+describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
+  it('has valid 40-cell Ukraine board configuration', () => {
+    expect(UKRAINE_BOARD.cells).toHaveLength(40);
+    expect(UKRAINE_BOARD.cells.map((c) => c.id)).toEqual(
+      Array.from({ length: 40 }, (_, i) => i)
+    );
+    expect(UKRAINE_BOARD.cells[1].name).toBe('Ужгород');
+    expect(UKRAINE_BOARD.cells[39].name).toBe('Київ');
+  });
+
+  it('handles buying a city and starting an auction on decline', () => {
+    let state = createInitialGameState(SAMPLE_PLAYERS);
+    // Player 1 rolls 1 + 2 = 3 -> lands on Чернівці (price 60)
+    state = applyGameAction(state, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [1, 2],
+    });
+    expect(state.players[0].position).toBe(3);
+    expect(state.phase).toBe('BUY_DECISION');
+
+    // Player 1 declines -> triggers AUCTION
+    state = applyGameAction(state, {
+      type: 'DECLINE_PROPERTY',
+      playerId: 'p-1',
+    });
+    expect(state.phase).toBe('AUCTION');
+    expect(state.activeAuction?.cellId).toBe(3);
+    expect(state.activeAuction?.currentBidderId).toBe('p-1');
+
+    // p-1 passes, p-2 bids 30, p-3 passes -> p-2 wins Чернівці for 30 ₴
+    state = applyGameAction(state, { type: 'AUCTION_PASS', playerId: 'p-1' });
+    state = applyGameAction(state, {
+      type: 'AUCTION_BID',
+      playerId: 'p-2',
+      amount: 30,
+    });
+    state = applyGameAction(state, { type: 'AUCTION_PASS', playerId: 'p-3' });
+
+    expect(state.phase).toBe('MANAGEMENT');
+    expect(state.properties[3].ownerId).toBe('p-2');
+    expect(state.players[1].balance).toBe(1470);
+  });
+
+  it('enforces Even Build Rule and doubles rent on unbuilt monopoly', () => {
+    let state = createInitialGameState(SAMPLE_PLAYERS);
+    // Give p-1 both brown streets: Ужгород (1) and Чернівці (3)
+    state.properties[1].ownerId = 'p-1';
+    state.properties[3].ownerId = 'p-1';
+    state.phase = 'MANAGEMENT';
+
+    // Double rent when 0 houses on monopoly
+    expect(calculateRent(state, UKRAINE_BOARD, 3, 7)).toBe(8); // base 4 * 2
+
+    // Build 1 house on Ужгород
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 1).ok).toBe(true);
+    state = applyGameAction(state, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 1,
+    });
+    expect(state.properties[1].houses).toBe(1);
+
+    // Cannot build 2nd house on Ужгород until Чернівці has 1 house
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 1).ok).toBe(false);
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(true);
+  });
+
+  it('sends player to Jail after 3 consecutive doubles', () => {
+    let state = createInitialGameState(SAMPLE_PLAYERS);
+
+    // 1st double: 3+3 -> Тернопіль (6)
+    state = applyGameAction(state, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [3, 3],
+    });
+    state = applyGameAction(state, { type: 'BUY_PROPERTY', playerId: 'p-1' });
+    state = applyGameAction(state, { type: 'END_TURN', playerId: 'p-1' });
+    expect(state.turnIndex).toBe(0); // extra turn!
+
+    // 2nd double: 2+2 -> В'язниця (just visiting, 10)
+    state = applyGameAction(state, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [2, 2],
+    });
+    expect(state.players[0].inJail).toBe(false);
+    state = applyGameAction(state, { type: 'END_TURN', playerId: 'p-1' });
+
+    // 3rd double -> straight to Jail!
+    state = applyGameAction(state, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [4, 4],
+    });
+    expect(state.players[0].inJail).toBe(true);
+    expect(state.players[0].position).toBe(10);
+    expect(state.canRollAgain).toBe(false);
+  });
+
+  it('handles DEBT_RESOLUTION, asset liquidation, and BANKRUPTCY -> GAME_OVER', () => {
+    let state = createInitialGameState([SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]]);
+    // p-2 owns Київ (39) with a hotel (rent 2000) and Буковель (37)
+    state.properties[37] = { ownerId: 'p-2', houses: 5, isMortgaged: false };
+    state.properties[39] = { ownerId: 'p-2', houses: 5, isMortgaged: false };
+    // p-1 is at 37 with 500 ₴ and owns Ужгород (1)
+    state.players[0].position = 37;
+    state.players[0].balance = 500;
+    state.properties[1].ownerId = 'p-1';
+
+    // p-1 rolls 1+1 -> lands on Київ (39), owes 2000 ₴ to p-2
+    state = applyGameAction(state, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [1, 1],
+    });
+    expect(state.phase).toBe('DEBT_RESOLUTION');
+    expect(state.pendingDebt?.amount).toBe(2000);
+
+    // p-1 mortgages Ужгород (+30 ₴), still insufficient, declares bankruptcy
+    state = applyGameAction(state, {
+      type: 'MORTGAGE_PROPERTY',
+      playerId: 'p-1',
+      cellId: 1,
+    });
+    expect(state.players[0].balance).toBe(530);
+
+    state = applyGameAction(state, {
+      type: 'DECLARE_BANKRUPTCY',
+      playerId: 'p-1',
+    });
+    expect(state.players[0].isBankrupt).toBe(true);
+    expect(state.properties[1].ownerId).toBe('p-2');
+    expect(state.phase).toBe('GAME_OVER');
+    expect(state.winnerId).toBe('p-2');
+  });
+
+  it('simulates 250 autonomous bot actions without stalling or errors', () => {
+    let state = createInitialGameState([
+      {
+        name: 'Бот Тарас',
+        color: '#EF4444',
+        avatar: 'car',
+        isBot: true,
+        botPersonality: 'aggressive',
+      },
+      {
+        name: 'Бот Леся',
+        color: '#3B82F6',
+        avatar: 'crown',
+        isBot: true,
+        botPersonality: 'balanced',
+      },
+      {
+        name: 'Бот Григорій',
+        color: '#F59E0B',
+        avatar: 'ship',
+        isBot: true,
+        botPersonality: 'cautious',
+      },
+    ]);
+
+    for (let step = 0; step < 250; step++) {
+      if (state.phase === 'GAME_OVER') break;
+      const action = computeNextBotAction(state, UKRAINE_BOARD);
+      expect(action).not.toBeNull();
+      const next = applyGameAction(state, action!, UKRAINE_BOARD);
+      expect(next).not.toBe(state);
+      state = next;
+    }
+
+    expect(state.turnNumber).toBeGreaterThan(15);
+  });
+});

@@ -1,0 +1,495 @@
+import {
+  BoardConfig,
+  ColorGroup,
+  GameAction,
+  GameState,
+  Player,
+  TradeOffer,
+} from '../types';
+import {
+  getCellConfig,
+  getGroupCells,
+  isBuyableCell,
+  UKRAINE_BOARD,
+} from '../config';
+import {
+  canBuildHouse,
+  canMortgageProperty,
+  canSellHouse,
+  canUnmortgageProperty,
+  getUnmortgageCost,
+  isTradableProperty,
+  ownsFullGroup,
+} from '../engine/helpers';
+
+export function getActiveActorId(state: GameState): string | null {
+  if (state.phase === 'GAME_OVER') return null;
+  if (state.phase === 'AUCTION' && state.activeAuction) {
+    return state.activeAuction.currentBidderId;
+  }
+  if (state.phase === 'TRADE_OFFER' && state.activeTrade) {
+    return state.activeTrade.toPlayerId;
+  }
+  if (state.phase === 'DEBT_RESOLUTION' && state.pendingDebt) {
+    return state.pendingDebt.debtorId;
+  }
+  return state.players[state.turnIndex]?.id ?? null;
+}
+
+function getReserveThreshold(bot: Player): number {
+  switch (bot.botPersonality) {
+    case 'aggressive':
+      return 110;
+    case 'cautious':
+      return 320;
+    default:
+      return 200;
+  }
+}
+
+function completesGroupForPlayer(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string,
+  cellId: number
+): boolean {
+  const cell = getCellConfig(board, cellId);
+  if (!cell.group) return false;
+  const groupCells = getGroupCells(board, cell.group);
+  return groupCells.every(
+    (c) => c.id === cellId || state.properties[c.id]?.ownerId === playerId
+  );
+}
+
+function blocksEnemyMonopoly(
+  state: GameState,
+  board: BoardConfig,
+  botId: string,
+  cellId: number
+): boolean {
+  const cell = getCellConfig(board, cellId);
+  if (!cell.group) return false;
+  return state.players.some(
+    (p) =>
+      p.id !== botId &&
+      !p.isBankrupt &&
+      completesGroupForPlayer(state, board, p.id, cellId)
+  );
+}
+
+function groupStrategicBonus(group: ColorGroup): number {
+  switch (group) {
+    case 'orange':
+    case 'red':
+      return 700;
+    case 'yellow':
+    case 'green':
+    case 'darkBlue':
+      return 780;
+    case 'lightBlue':
+    case 'pink':
+      return 550;
+    case 'brown':
+      return 420;
+  }
+}
+
+export function evaluateTradeForPlayer(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string,
+  trade: TradeOffer
+): number {
+  const isRecipient = trade.toPlayerId === playerId;
+  const partnerId = isRecipient ? trade.fromPlayerId : trade.toPlayerId;
+
+  const cashGained = isRecipient ? trade.offerCash : trade.requestCash;
+  const cashGiven = isRecipient ? trade.requestCash : trade.offerCash;
+  const propsGained = isRecipient
+    ? trade.offerPropertyIds
+    : trade.requestPropertyIds;
+  const propsGiven = isRecipient
+    ? trade.requestPropertyIds
+    : trade.offerPropertyIds;
+  const cardsGained = isRecipient ? trade.offerJailCards : trade.requestJailCards;
+  const cardsGiven = isRecipient ? trade.requestJailCards : trade.offerJailCards;
+
+  let score = cashGained - cashGiven + (cardsGained - cardsGiven) * 40;
+
+  for (const cid of propsGained) {
+    const cell = getCellConfig(board, cid);
+    const prop = state.properties[cid];
+    const baseVal = prop?.isMortgaged
+      ? cell.mortgageValue ?? 50
+      : (cell.price ?? 100) * 1.15;
+    score += baseVal;
+  }
+
+  for (const cid of propsGiven) {
+    const cell = getCellConfig(board, cid);
+    const prop = state.properties[cid];
+    const baseVal = prop?.isMortgaged
+      ? cell.mortgageValue ?? 50
+      : (cell.price ?? 100) * 1.2;
+    score -= baseVal;
+  }
+
+  // Simulate ownership after trade to evaluate monopoly creation
+  const simulatedOwners: Record<number, string | null> = {};
+  for (const [k, v] of Object.entries(state.properties)) {
+    simulatedOwners[Number(k)] = v.ownerId;
+  }
+  for (const cid of propsGained) simulatedOwners[cid] = playerId;
+  for (const cid of propsGiven) simulatedOwners[cid] = partnerId;
+
+  const allGroups: ColorGroup[] = [
+    'brown',
+    'lightBlue',
+    'pink',
+    'orange',
+    'red',
+    'yellow',
+    'green',
+    'darkBlue',
+  ];
+
+  for (const group of allGroups) {
+    const groupCells = getGroupCells(board, group);
+    const hadSelfBefore = ownsFullGroup(state, board, playerId, group);
+    const hasSelfAfter = groupCells.every(
+      (c) => simulatedOwners[c.id] === playerId
+    );
+    if (!hadSelfBefore && hasSelfAfter) {
+      score += groupStrategicBonus(group);
+    }
+
+    const hadPartnerBefore = ownsFullGroup(state, board, partnerId, group);
+    const hasPartnerAfter = groupCells.every(
+      (c) => simulatedOwners[c.id] === partnerId
+    );
+    if (!hadPartnerBefore && hasPartnerAfter) {
+      // Heavy penalty for handing an opponent a full monopoly
+      score -= groupStrategicBonus(group) + 180;
+    }
+  }
+
+  return score;
+}
+
+function tryProposeSmartBotTrade(
+  state: GameState,
+  board: BoardConfig,
+  bot: Player
+): GameAction | null {
+  // Propose at most one trade per turn to prevent infinite trade loops
+  const alreadyTradedThisTurn = state.logs.some(
+    (l) => l.turn === state.turnNumber && l.type === 'trade'
+  );
+  if (alreadyTradedThisTurn) return null;
+
+  const allGroups: ColorGroup[] = [
+    'orange',
+    'red',
+    'lightBlue',
+    'pink',
+    'yellow',
+    'brown',
+    'darkBlue',
+    'green',
+  ];
+
+  for (const group of allGroups) {
+    const groupCells = getGroupCells(board, group);
+    const ownedByBot = groupCells.filter(
+      (c) => state.properties[c.id]?.ownerId === bot.id
+    );
+    const missing = groupCells.filter(
+      (c) => state.properties[c.id]?.ownerId !== bot.id
+    );
+
+    if (missing.length !== 1 || ownedByBot.length < groupCells.length - 1) {
+      continue;
+    }
+
+    const targetCell = missing[0];
+    const targetOwnerId = state.properties[targetCell.id]?.ownerId;
+    if (!targetOwnerId) continue;
+
+    const partner = state.players.find(
+      (p) => p.id === targetOwnerId && !p.isBankrupt
+    );
+    if (
+      !partner ||
+      !isTradableProperty(state, board, partner.id, targetCell.id)
+    ) {
+      continue;
+    }
+
+    // Check if bot has a singleton street that partner wants, or enough cash
+    const botSingletons = board.cells.filter((c) => {
+      if (c.type !== 'STREET' || !c.group || c.group === group) return false;
+      if (!isTradableProperty(state, board, bot.id, c.id)) return false;
+      const gCells = getGroupCells(board, c.group);
+      const botCount = gCells.filter(
+        (gc) => state.properties[gc.id]?.ownerId === bot.id
+      ).length;
+      const partnerCount = gCells.filter(
+        (gc) => state.properties[gc.id]?.ownerId === partner.id
+      ).length;
+      return botCount === 1 && partnerCount >= 1;
+    });
+
+    if (botSingletons.length > 0) {
+      const giveCell = botSingletons[0];
+      const priceDiff = (targetCell.price ?? 150) - (giveCell.price ?? 150);
+      const extraCash =
+        priceDiff > 0 ? Math.min(priceDiff + 40, Math.max(0, bot.balance - 200)) : 0;
+
+      if (bot.balance >= extraCash) {
+        return {
+          type: 'PROPOSE_TRADE',
+          playerId: bot.id,
+          offer: {
+            toPlayerId: partner.id,
+            offerCash: extraCash,
+            requestCash: 0,
+            offerPropertyIds: [giveCell.id],
+            requestPropertyIds: [targetCell.id],
+            offerJailCards: 0,
+            requestJailCards: 0,
+          },
+        };
+      }
+    } else {
+      // Cash offer if bot has plenty of money
+      const cashOffer = Math.round((targetCell.price ?? 150) * 1.65);
+      if (bot.balance - cashOffer >= 300) {
+        return {
+          type: 'PROPOSE_TRADE',
+          playerId: bot.id,
+          offer: {
+            toPlayerId: partner.id,
+            offerCash: cashOffer,
+            requestCash: 0,
+            offerPropertyIds: [],
+            requestPropertyIds: [targetCell.id],
+            offerJailCards: 0,
+            requestJailCards: 0,
+          },
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function computeNextBotAction(
+  state: GameState,
+  board: BoardConfig = UKRAINE_BOARD
+): GameAction | null {
+  const actorId = getActiveActorId(state);
+  if (!actorId) return null;
+
+  const bot = state.players.find((p) => p.id === actorId);
+  if (!bot || !bot.isBot || bot.isBankrupt) return null;
+
+  const reserve = getReserveThreshold(bot);
+
+  switch (state.phase) {
+    case 'JAIL_DECISION': {
+      const buyableCells = board.cells.filter(isBuyableCell);
+      const unownedCount = buyableCells.filter(
+        (c) => state.properties[c.id]?.ownerId === null
+      ).length;
+      const unownedRatio = unownedCount / buyableCells.length;
+
+      // Early-mid game: pay or use card to keep acquiring cities
+      if (unownedRatio > 0.35) {
+        if (bot.jailFreeCards > 0) {
+          return { type: 'USE_JAIL_CARD', playerId: bot.id };
+        }
+        if (bot.balance >= reserve + 50) {
+          return { type: 'PAY_JAIL_FINE', playerId: bot.id };
+        }
+      }
+      return { type: 'ROLL_DICE', playerId: bot.id };
+    }
+
+    case 'ROLL_DICE': {
+      return { type: 'ROLL_DICE', playerId: bot.id };
+    }
+
+    case 'BUY_DECISION': {
+      const cell = getCellConfig(board, bot.position);
+      const price = cell.price ?? 0;
+      if (bot.balance < price) {
+        return { type: 'DECLINE_PROPERTY', playerId: bot.id };
+      }
+
+      if (
+        completesGroupForPlayer(state, board, bot.id, cell.id) ||
+        blocksEnemyMonopoly(state, board, bot.id, cell.id)
+      ) {
+        return { type: 'BUY_PROPERTY', playerId: bot.id };
+      }
+
+      const effectiveReserve =
+        cell.type === 'RAILROAD' ? Math.floor(reserve * 0.65) : reserve;
+      if (bot.balance - price >= effectiveReserve) {
+        return { type: 'BUY_PROPERTY', playerId: bot.id };
+      }
+
+      return { type: 'DECLINE_PROPERTY', playerId: bot.id };
+    }
+
+    case 'AUCTION': {
+      const auction = state.activeAuction;
+      if (!auction || auction.currentBidderId !== bot.id) return null;
+
+      if (auction.highestBidderId === bot.id) {
+        return null;
+      }
+
+      const cell = getCellConfig(board, auction.cellId);
+      const basePrice = cell.price ?? 100;
+      let mult =
+        bot.botPersonality === 'aggressive'
+          ? 1.05
+          : bot.botPersonality === 'cautious'
+            ? 0.75
+            : 0.9;
+
+      if (completesGroupForPlayer(state, board, bot.id, cell.id)) {
+        mult = 1.8;
+      } else if (blocksEnemyMonopoly(state, board, bot.id, cell.id)) {
+        mult = 1.4;
+      } else if (cell.type === 'RAILROAD') {
+        mult = Math.max(mult, 1.1);
+      }
+
+      const maxWilling = Math.min(
+        Math.round(basePrice * mult),
+        Math.max(0, bot.balance - Math.floor(reserve * 0.6))
+      );
+
+      const minNextBid = Math.max(10, auction.currentBid + 10);
+      if (minNextBid <= maxWilling && bot.balance >= minNextBid) {
+        return { type: 'AUCTION_BID', playerId: bot.id, amount: minNextBid };
+      }
+      return { type: 'AUCTION_PASS', playerId: bot.id };
+    }
+
+    case 'TRADE_OFFER': {
+      const trade = state.activeTrade;
+      if (!trade || trade.toPlayerId !== bot.id) return null;
+
+      const netScore = evaluateTradeForPlayer(state, board, bot.id, trade);
+      const threshold =
+        bot.botPersonality === 'aggressive'
+          ? -10
+          : bot.botPersonality === 'cautious'
+            ? 45
+            : 15;
+
+      if (netScore >= threshold) {
+        return { type: 'ACCEPT_TRADE', playerId: bot.id };
+      }
+      return { type: 'REJECT_TRADE', playerId: bot.id };
+    }
+
+    case 'DEBT_RESOLUTION': {
+      const debt = state.pendingDebt;
+      if (!debt || debt.debtorId !== bot.id) return null;
+
+      if (bot.balance >= debt.amount) {
+        return { type: 'PAY_PENDING_DEBT', playerId: bot.id };
+      }
+
+      // 1. Mortgage non-monopoly properties first
+      for (const cell of board.cells) {
+        if (!canMortgageProperty(state, board, bot.id, cell.id).ok) continue;
+        const isPartOfMonopoly =
+          cell.group && ownsFullGroup(state, board, bot.id, cell.group);
+        if (!isPartOfMonopoly) {
+          return {
+            type: 'MORTGAGE_PROPERTY',
+            playerId: bot.id,
+            cellId: cell.id,
+          };
+        }
+      }
+
+      // 2. Sell houses evenly starting from lowest houseCost
+      const sellableCells = board.cells
+        .filter((c) => canSellHouse(state, board, bot.id, c.id).ok)
+        .sort((a, b) => (a.houseCost ?? 0) - (b.houseCost ?? 0));
+
+      if (sellableCells.length > 0) {
+        return {
+          type: 'SELL_HOUSE',
+          playerId: bot.id,
+          cellId: sellableCells[0].id,
+        };
+      }
+
+      // 3. Mortgage monopoly properties as last resort
+      for (const cell of board.cells) {
+        if (canMortgageProperty(state, board, bot.id, cell.id).ok) {
+          return {
+            type: 'MORTGAGE_PROPERTY',
+            playerId: bot.id,
+            cellId: cell.id,
+          };
+        }
+      }
+
+      return { type: 'DECLARE_BANKRUPTCY', playerId: bot.id };
+    }
+
+    case 'MANAGEMENT': {
+      // 1. Unmortgage properties if we have ample surplus cash
+      for (const cell of board.cells) {
+        if (!canUnmortgageProperty(state, board, bot.id, cell.id).ok) continue;
+        const cost = getUnmortgageCost(cell);
+        if (bot.balance - cost >= reserve + 200) {
+          return {
+            type: 'UNMORTGAGE_PROPERTY',
+            playerId: bot.id,
+            cellId: cell.id,
+          };
+        }
+      }
+
+      // 2. Build houses if we own monopolies and maintain cash cushion
+      const buildCandidates = board.cells
+        .filter((c) => canBuildHouse(state, board, bot.id, c.id).ok)
+        .sort((a, b) => {
+          const ha = state.properties[a.id]?.houses ?? 0;
+          const hb = state.properties[b.id]?.houses ?? 0;
+          // Prioritize getting streets up to 3 houses
+          if (ha < 3 && hb >= 3) return -1;
+          if (hb < 3 && ha >= 3) return 1;
+          return (b.price ?? 0) - (a.price ?? 0);
+        });
+
+      for (const cell of buildCandidates) {
+        const cost = cell.houseCost ?? 100;
+        if (bot.balance - cost >= reserve + 60) {
+          return { type: 'BUILD_HOUSE', playerId: bot.id, cellId: cell.id };
+        }
+      }
+
+      // 3. Consider proposing a smart trade once per turn
+      const tradeAction = tryProposeSmartBotTrade(state, board, bot);
+      if (tradeAction) {
+        return tradeAction;
+      }
+
+      return { type: 'END_TURN', playerId: bot.id };
+    }
+
+    default:
+      return null;
+  }
+}
