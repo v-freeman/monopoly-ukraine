@@ -12,7 +12,7 @@ import {
   KeyRound,
   X,
 } from 'lucide-react';
-import { useGameStore } from '../../store/useGameStore';
+import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 import { InteractiveStagePanel } from './InteractiveStagePanel';
 
@@ -28,6 +28,7 @@ const DICE_DOTS: Record<number, string> = {
 export const CenterStage: React.FC = () => {
   const {
     game,
+    myPlayerId,
     selectedCellId,
     movingToken,
     dispatch,
@@ -38,7 +39,7 @@ export const CenterStage: React.FC = () => {
   if (!game) return null;
 
   const currentPlayer = game.players[game.turnIndex];
-  const isHumanTurn = !currentPlayer.isBot;
+  const isHumanTurn = canControlPlayer(game, myPlayerId, currentPlayer);
   const currentCell = getCellConfig(UKRAINE_BOARD, currentPlayer.position);
   const inspectedCell = getCellConfig(UKRAINE_BOARD, selectedCellId);
   const inspectedProp = game.properties[selectedCellId];
@@ -333,7 +334,9 @@ export const CenterStage: React.FC = () => {
           </div>
         ) : (
           <div className="text-center text-[11px] md:text-xs font-semibold text-sky-300 py-1 animate-pulse">
-            🤖 Хід виконує {currentPlayer.name}...
+            {currentPlayer.isBot
+              ? `🤖 Хід виконує ${currentPlayer.name}...`
+              : `⏳ Очікуємо хід гравця ${currentPlayer.name}...`}
           </div>
         )}
 

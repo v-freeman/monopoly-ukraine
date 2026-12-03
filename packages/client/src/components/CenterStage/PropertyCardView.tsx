@@ -12,7 +12,7 @@ import {
   UKRAINE_BOARD,
 } from '@monopoly/shared';
 import { Building2, Lock, Unlock, MinusCircle } from 'lucide-react';
-import { useGameStore } from '../../store/useGameStore';
+import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 
 interface PropertyCardViewProps {
@@ -28,6 +28,7 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
 }) => {
   const dispatch = useGameStore((s) => s.dispatch);
   const movingToken = useGameStore((s) => s.movingToken);
+  const myPlayerId = useGameStore((s) => s.myPlayerId);
   const cell = getCellConfig(UKRAINE_BOARD, cellId);
   const prop = game.properties[cellId];
   const owner = prop?.ownerId
@@ -37,8 +38,7 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
   const activePlayer = game.players[game.turnIndex];
   const isHumanOwnerActive = Boolean(
     !movingToken &&
-      activePlayer &&
-      !activePlayer.isBot &&
+      canControlPlayer(game, myPlayerId, activePlayer) &&
       owner?.id === activePlayer.id
   );
 

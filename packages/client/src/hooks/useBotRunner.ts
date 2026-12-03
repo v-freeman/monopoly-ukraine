@@ -13,7 +13,14 @@ export function useBotRunner(): void {
   const dispatch = useGameStore((s) => s.dispatch);
 
   useEffect(() => {
-    if (!game || game.phase === 'GAME_OVER' || movingToken) return;
+    if (
+      !game ||
+      game.mode === 'ONLINE' ||
+      game.phase === 'GAME_OVER' ||
+      movingToken
+    ) {
+      return;
+    }
 
     const actorId = getActiveActorId(game);
     if (!actorId) return;

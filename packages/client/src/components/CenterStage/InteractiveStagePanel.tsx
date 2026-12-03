@@ -12,7 +12,7 @@ import {
   Skull,
   X,
 } from 'lucide-react';
-import { useGameStore } from '../../store/useGameStore';
+import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PropertyCardView } from './PropertyCardView';
 
 interface InteractiveStagePanelProps {
@@ -24,8 +24,14 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
   fullWidth = false,
   includeCardBanner = false,
 }) => {
-  const { game, selectedCellId, movingToken, dispatch, selectCell } =
-    useGameStore();
+  const {
+    game,
+    myPlayerId,
+    selectedCellId,
+    movingToken,
+    dispatch,
+    selectCell,
+  } = useGameStore();
 
   if (!game) return null;
 
@@ -142,7 +148,7 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
               </span>
             </div>
 
-            {!activeBidder.isBot && (
+            {canControlPlayer(game, myPlayerId, activeBidder) ? (
               <div className="grid grid-cols-4 gap-1.5 pt-1">
                 {[10, 25, 50].map((step) => {
                   const bidAmount =
@@ -177,6 +183,12 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                 >
                   Пас
                 </button>
+              </div>
+            ) : (
+              <div className="text-center text-[11px] text-amber-200/80 animate-pulse pt-1">
+                {activeBidder.isBot
+                  ? `🤖 ${activeBidder.name} обмірковує ставку...`
+                  : `⏳ Очікуємо ставку від ${activeBidder.name}...`}
               </div>
             )}
           </div>
@@ -252,7 +264,7 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
             </div>
           </div>
 
-          {!tradeTo.isBot ? (
+          {canControlPlayer(game, myPlayerId, tradeTo) ? (
             <div className="flex gap-2 pt-1">
               <button
                 type="button"
@@ -273,9 +285,28 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                 <X className="w-4 h-4" /> Відхилити
               </button>
             </div>
+          ) : canControlPlayer(game, myPlayerId, tradeFrom) ? (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-sky-300 animate-pulse">
+                {tradeTo.isBot
+                  ? `🤖 ${tradeTo.name} обмірковує пропозицію...`
+                  : `⏳ Очікуємо відповідь від ${tradeTo.name}...`}
+              </span>
+              {!tradeTo.isBot && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({ type: 'CANCEL_TRADE', playerId: tradeFrom.id })
+                  }
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700 shrink-0"
+                >
+                  Скасувати
+                </button>
+              )}
+            </div>
           ) : (
             <div className="text-center text-sky-300 animate-pulse py-1">
-              🤖 {tradeTo.name} обмірковує пропозицію...
+              🤝 {tradeTo.name} розглядає пропозицію від {tradeFrom.name}...
             </div>
           )}
         </div>
@@ -328,7 +359,7 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                 ))}
             </div>
 
-            {!debtor.isBot && (
+            {canControlPlayer(game, myPlayerId, debtor) ? (
               <div className="flex gap-2 pt-1">
                 <button
                   type="button"
@@ -361,6 +392,10 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                 >
                   <Skull className="w-3.5 h-3.5" /> Банкрут
                 </button>
+              </div>
+            ) : (
+              <div className="text-center text-rose-300 animate-pulse pt-1">
+                ⏳ {debtor.name} розпродаж активів для погашення боргу...
               </div>
             )}
           </div>

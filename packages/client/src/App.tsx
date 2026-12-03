@@ -11,6 +11,7 @@ import { useGameStore } from './store/useGameStore';
 import { useBotRunner } from './hooks/useBotRunner';
 import { useTokenMovement } from './hooks/useTokenMovement';
 import { SetupScreen } from './components/SetupScreen';
+import { OnlineLobbyScreen } from './components/OnlineLobbyScreen';
 import { BoardGrid } from './components/Board/BoardGrid';
 import { InteractiveStagePanel } from './components/CenterStage/InteractiveStagePanel';
 import { PlayersSidebar } from './components/Panels/PlayersSidebar';
@@ -25,6 +26,7 @@ export const App: React.FC = () => {
 
   const {
     game,
+    onlineLobby,
     exitToMenu,
     soundEnabled,
     toggleSound,
@@ -37,7 +39,7 @@ export const App: React.FC = () => {
   if (!game) {
     return (
       <>
-        <SetupScreen />
+        {onlineLobby ? <OnlineLobbyScreen /> : <SetupScreen />}
         <RulesModal />
       </>
     );
@@ -68,11 +70,16 @@ export const App: React.FC = () => {
             <Home className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Меню</span>
           </button>
-          <div className="font-extrabold text-sm sm:text-base tracking-tight text-white truncate">
-            🇺🇦 Монополія{' '}
+          <div className="font-extrabold text-sm sm:text-base tracking-tight text-white truncate flex items-center gap-1.5">
+            <span>🇺🇦 Монополія</span>
             <span className="text-xs font-semibold text-slate-400">
               • Хід {game.turnNumber}
             </span>
+            {game.mode === 'ONLINE' && (
+              <span className="hidden sm:inline-block text-[11px] font-mono font-bold bg-sky-950 text-sky-300 border border-sky-700/60 px-2 py-0.5 rounded-md">
+                🌐 #{game.roomId}
+              </span>
+            )}
           </div>
         </div>
 

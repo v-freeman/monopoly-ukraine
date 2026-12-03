@@ -4,20 +4,30 @@ import {
   getPlayerNetWorth,
   UKRAINE_BOARD,
 } from '@monopoly/shared';
-import { Handshake, ScrollText, Users } from 'lucide-react';
-import { useGameStore } from '../../store/useGameStore';
+import { Bot, Handshake, ScrollText, Users, WifiOff } from 'lucide-react';
+import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 
 export const PlayersSidebar: React.FC = () => {
-  const { game, selectCell, openTradeModal } = useGameStore();
+  const {
+    game,
+    myPlayerId,
+    onlineLobby,
+    selectCell,
+    openTradeModal,
+    toggleHostBotTakeover,
+  } = useGameStore();
   const [activeTab, setActiveTab] = useState<'players' | 'logs'>('players');
 
   if (!game) return null;
 
   const currentPlayer = game.players[game.turnIndex];
   const canInitiateTrade =
-    !currentPlayer.isBot &&
+    canControlPlayer(game, myPlayerId, currentPlayer) &&
     (game.phase === 'MANAGEMENT' || game.phase === 'DEBT_RESOLUTION');
+  const isAmHost =
+    game.mode === 'ONLINE' &&
+    Boolean(myPlayerId && onlineLobby?.hostPlayerId === myPlayerId);
 
   return (
     <div className="bg-slate-900/90 border border-slate-800 rounded-2xl flex flex-col h-full max-h-[88vh] overflow-hidden">
@@ -80,9 +90,22 @@ export const PlayersSidebar: React.FC = () => {
                     />
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
-                        <span>{player.name}</span>
+                        <span className="truncate">{player.name}</span>
+                        {game.mode === 'ONLINE' && player.id === myPlayerId && (
+                          <span className="text-[10px] bg-sky-500/20 text-sky-300 border border-sky-500/40 px-1.5 py-0.2 rounded shrink-0">
+                            Ви
+                          </span>
+                        )}
+                        {game.mode === 'ONLINE' &&
+                          !player.isBot &&
+                          !player.isConnected &&
+                          !player.isBankrupt && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] bg-amber-950 text-amber-300 px-1.5 py-0.5 rounded shrink-0">
+                              <WifiOff className="w-2.5 h-2.5" /> Офлайн
+                            </span>
+                          )}
                         {player.isBankrupt && (
-                          <span className="text-[10px] bg-rose-950 text-rose-300 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] bg-rose-950 text-rose-300 px-1.5 py-0.5 rounded shrink-0">
                             БАНКРУТ
                           </span>
                         )}
@@ -108,6 +131,20 @@ export const PlayersSidebar: React.FC = () => {
                           className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-sky-300 hover:text-sky-200 bg-sky-950/70 px-2 py-0.5 rounded border border-sky-700/50"
                         >
                           <Handshake className="w-3 h-3" /> Обмін
+                        </button>
+                      )}
+                    {isAmHost &&
+                      !player.isBankrupt &&
+                      player.id !== myPlayerId &&
+                      (!player.isConnected || player.isBot) && (
+                        <button
+                          type="button"
+                          onClick={() => toggleHostBotTakeover(player.id)}
+                          title="Перемкнути керування ШІ-автопілотом"
+                          className="mt-0.5 ml-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300 hover:text-amber-200 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700"
+                        >
+                          <Bot className="w-3 h-3" />
+                          {player.isBot ? 'Бот' : 'Авто'}
                         </button>
                       )}
                   </div>

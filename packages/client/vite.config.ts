@@ -8,6 +8,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
+      workbox: {
+        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
+      },
       manifest: {
         name: 'Монополія: Міста України',
         short_name: 'Монополія UA',
@@ -31,5 +34,14 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
+    proxy: {
+      '/socket.io': {
+        target: 'http://127.0.0.1:3001',
+        ws: true,
+      },
+      '/api': {
+        target: 'http://127.0.0.1:3001',
+      },
+    },
   },
 });
