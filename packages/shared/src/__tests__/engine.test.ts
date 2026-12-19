@@ -82,6 +82,36 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(true);
   });
 
+  it('enforces ON_LANDING house build mode only when standing on the target street', () => {
+    let state = createInitialGameState(SAMPLE_PLAYERS, {
+      houseBuildMode: 'ON_LANDING',
+    });
+    // p-1 owns brown monopoly: Ужгород (1) and Чернівці (3)
+    state.properties[1].ownerId = 'p-1';
+    state.properties[3].ownerId = 'p-1';
+    state.players[0].position = 3; // standing on Чернівці (3)
+    state.phase = 'MANAGEMENT';
+
+    // Cannot build on Ужгород (1) while standing on Чернівці (3)
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 1).ok).toBe(false);
+
+    // Can build on Чернівці (3) while standing on it, even multiple levels without waiting for Ужгород
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(true);
+    state = applyGameAction(state, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 3,
+    });
+    expect(state.properties[3].houses).toBe(1);
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(true);
+    state = applyGameAction(state, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 3,
+    });
+    expect(state.properties[3].houses).toBe(2);
+  });
+
   it('sends player to Jail after 3 consecutive doubles', () => {
     let state = createInitialGameState(SAMPLE_PLAYERS);
 

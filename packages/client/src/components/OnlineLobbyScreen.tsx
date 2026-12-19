@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BotPersonality } from '@monopoly/shared';
+import { BotPersonality, HouseBuildMode } from '@monopoly/shared';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   BookOpen,
@@ -428,6 +428,47 @@ export const OnlineLobbyScreen: React.FC = () => {
                     <option value={2000}>2000 ₴</option>
                     <option value={1200}>1200 ₴</option>
                   </select>
+                </div>
+
+                <div className="sm:col-span-2 bg-slate-900/80 px-2.5 py-2 rounded-lg border border-slate-800 space-y-1.5">
+                  <div className="font-semibold text-slate-300">
+                    🏗️ Купівля будинків:
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        {
+                          id: 'ANYWHERE',
+                          label: 'На своєму ході будь-де',
+                        },
+                        {
+                          id: 'ON_LANDING',
+                          label: 'Тільки стоячи на полі',
+                        },
+                      ] as { id: HouseBuildMode; label: string }[]
+                    ).map((opt) => {
+                      const active =
+                        (onlineLobby.settings.houseBuildMode ?? 'ANYWHERE') ===
+                        opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateOnlineSettings({ houseBuildMode: opt.id })
+                          }
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition disabled:cursor-default ${
+                            active
+                              ? 'bg-amber-400/15 border-amber-400 text-amber-200'
+                              : 'bg-slate-950/60 border-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

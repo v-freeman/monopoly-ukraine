@@ -3,6 +3,7 @@ import {
   BotPersonality,
   DEFAULT_GAME_SETTINGS,
   GameSettings,
+  HouseBuildMode,
   PlayerSetupInput,
 } from '@monopoly/shared';
 import {
@@ -475,6 +476,55 @@ export const SetupScreen: React.FC = () => {
                       <option value={2000}>2000 ₴ (Швидкий старт)</option>
                       <option value={1200}>1200 ₴ (Хардкор)</option>
                     </select>
+                  </div>
+
+                  <div className="sm:col-span-2 bg-slate-900/70 px-3 py-2.5 rounded-lg border border-slate-800 space-y-2">
+                    <div className="text-xs sm:text-sm font-semibold text-slate-200">
+                      🏗️ Купівля будинків (за наявності монополії):
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(
+                        [
+                          {
+                            id: 'ANYWHERE',
+                            label: 'На своєму ході будь-де',
+                            sub: 'Класична рівномірна забудова',
+                          },
+                          {
+                            id: 'ON_LANDING',
+                            label: 'Тільки стоячи на полі',
+                            sub: 'Коли фішка стала на це місто',
+                          },
+                        ] as { id: HouseBuildMode; label: string; sub: string }[]
+                      ).map((opt) => {
+                        const active =
+                          (settings.houseBuildMode ?? 'ANYWHERE') === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setSettings({
+                                ...settings,
+                                houseBuildMode: opt.id,
+                              })
+                            }
+                            className={`text-left px-3 py-2 rounded-lg border transition ${
+                              active
+                                ? 'bg-amber-400/15 border-amber-400 text-amber-200 shadow-sm'
+                                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            <div className="text-xs font-extrabold">
+                              {opt.label}
+                            </div>
+                            <div className="text-[10px] opacity-80">
+                              {opt.sub}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>

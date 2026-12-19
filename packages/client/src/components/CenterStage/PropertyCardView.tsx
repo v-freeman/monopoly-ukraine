@@ -271,8 +271,7 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
               </button>
             )}
 
-            {fullWidth &&
-              cell.type === 'STREET' &&
+            {cell.type === 'STREET' &&
               game.phase === 'MANAGEMENT' &&
               !buildCheck.ok &&
               buildCheck.reason && (

@@ -28,6 +28,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   enableAuctions: true,
   doubleRentOnMonopoly: true,
   freeParkingJackpot: false,
+  houseBuildMode: 'ANYWHERE',
 };
 
 function shuffle<T>(arr: T[]): T[] {

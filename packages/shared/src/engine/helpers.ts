@@ -126,16 +126,26 @@ export function canBuildHouse(
     return { ok: false, reason: 'Недостатньо коштів для будівництва' };
   }
 
-  // Even Build Rule
-  const groupCells = getGroupCells(board, cell.group);
-  const minHouses = Math.min(
-    ...groupCells.map((c) => state.properties[c.id]?.houses ?? 0)
-  );
-  if (prop.houses > minHouses) {
-    return {
-      ok: false,
-      reason: 'Будувати потрібно рівномірно на всіх вулицях кольору',
-    };
+  const buildMode = state.settings.houseBuildMode ?? 'ANYWHERE';
+  if (buildMode === 'ON_LANDING') {
+    if (player.inJail || player.position !== cellId) {
+      return {
+        ok: false,
+        reason: 'Будувати можна лише тоді, коли ваша фішка стоїть на цьому полі',
+      };
+    }
+  } else {
+    // Classic Even Build Rule when building anywhere on your turn
+    const groupCells = getGroupCells(board, cell.group);
+    const minHouses = Math.min(
+      ...groupCells.map((c) => state.properties[c.id]?.houses ?? 0)
+    );
+    if (prop.houses > minHouses) {
+      return {
+        ok: false,
+        reason: 'Будувати потрібно рівномірно на всіх вулицях кольору',
+      };
+    }
   }
 
   // Bank building supply check
@@ -167,15 +177,19 @@ export function canSellHouse(
     return { ok: false, reason: 'На ділянці немає будівель' };
   }
 
-  const groupCells = getGroupCells(board, cell.group);
-  const maxHouses = Math.max(
-    ...groupCells.map((c) => state.properties[c.id]?.houses ?? 0)
-  );
-  if (prop.houses < maxHouses) {
-    return {
-      ok: false,
-      reason: 'Продавати будинки потрібно рівномірно з найбільш забудованих вулиць',
-    };
+  const buildMode = state.settings.houseBuildMode ?? 'ANYWHERE';
+  if (buildMode !== 'ON_LANDING') {
+    const groupCells = getGroupCells(board, cell.group);
+    const maxHouses = Math.max(
+      ...groupCells.map((c) => state.properties[c.id]?.houses ?? 0)
+    );
+    if (prop.houses < maxHouses) {
+      return {
+        ok: false,
+        reason:
+          'Продавати будинки потрібно рівномірно з найбільш забудованих вулиць',
+      };
+    }
   }
 
   return { ok: true };

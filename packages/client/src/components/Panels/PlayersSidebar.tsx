@@ -1,23 +1,66 @@
 import React, { useState } from 'react';
 import {
+  CellConfig,
   COLOR_GROUP_META,
+  ColorGroup,
   getPlayerNetWorth,
+  isBuyableCell,
   UKRAINE_BOARD,
 } from '@monopoly/shared';
-import { Bot, Handshake, ScrollText, Users, WifiOff } from 'lucide-react';
+import {
+  Bot,
+  Handshake,
+  ScrollText,
+  Store,
+  Users,
+  WifiOff,
+} from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
+
+const COLOR_ORDER: ColorGroup[] = [
+  'brown',
+  'lightBlue',
+  'pink',
+  'orange',
+  'red',
+  'yellow',
+  'green',
+  'darkBlue',
+];
+
+function getCellDisplayColor(cell: CellConfig): string {
+  if (cell.group) return COLOR_GROUP_META[cell.group].hex;
+  if (cell.type === 'RAILROAD') return '#64748B';
+  if (cell.type === 'UTILITY') return '#0D9488';
+  return '#475569';
+}
+
+function getCellTypePrefix(cell: CellConfig): string {
+  if (cell.type === 'RAILROAD') {
+    if (cell.id === 25) return '⚓ ';
+    if (cell.id === 35) return '✈️ ';
+    return '🚆 ';
+  }
+  if (cell.type === 'UTILITY') {
+    return cell.id === 12 ? '⚡ ' : '💧 ';
+  }
+  return '';
+}
 
 export const PlayersSidebar: React.FC = () => {
   const {
     game,
     myPlayerId,
     onlineLobby,
+    selectedCellId,
     selectCell,
     openTradeModal,
     toggleHostBotTakeover,
   } = useGameStore();
-  const [activeTab, setActiveTab] = useState<'players' | 'logs'>('players');
+  const [activeTab, setActiveTab] = useState<'players' | 'unowned' | 'logs'>(
+    'players'
+  );
 
   if (!game) return null;
 
@@ -29,38 +72,60 @@ export const PlayersSidebar: React.FC = () => {
     game.mode === 'ONLINE' &&
     Boolean(myPlayerId && onlineLobby?.hostPlayerId === myPlayerId);
 
+  const allBuyableCells = UKRAINE_BOARD.cells.filter(isBuyableCell);
+  const unownedCells = allBuyableCells.filter(
+    (c) => game.properties[c.id]?.ownerId === null
+  );
+
+  const unownedRailroads = unownedCells.filter((c) => c.type === 'RAILROAD');
+  const unownedUtilities = unownedCells.filter((c) => c.type === 'UTILITY');
+
   return (
     <div className="bg-slate-900/90 border border-slate-800 rounded-2xl flex flex-col h-full max-h-[88vh] overflow-hidden">
-      {/* Tabs Header */}
-      <div className="grid grid-cols-2 border-b border-slate-800 bg-slate-950/60 p-1 gap-1">
+      {/* Tabs Header (3 tabs: Players, Unowned Fields, Logs) */}
+      <div className="grid grid-cols-3 border-b border-slate-800 bg-slate-950/60 p-1 gap-1">
         <button
           type="button"
           onClick={() => setActiveTab('players')}
-          className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition ${
+          className={`inline-flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition ${
             activeTab === 'players'
               ? 'bg-slate-800 text-white shadow'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Users className="w-3.5 h-3.5 text-sky-400" />
-          Гравці та Майно
+          <Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <span className="truncate">Гравці</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('unowned')}
+          className={`inline-flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition ${
+            activeTab === 'unowned'
+              ? 'bg-slate-800 text-white shadow'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Store className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="truncate">Вільні ({unownedCells.length})</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('logs')}
-          className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition ${
+          className={`inline-flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition ${
             activeTab === 'logs'
               ? 'bg-slate-800 text-white shadow'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <ScrollText className="w-3.5 h-3.5 text-amber-400" />
-          Журнал ({game.logs.length})
+          <ScrollText className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="truncate">Журнал ({game.logs.length})</span>
         </button>
       </div>
 
-      {/* Tab Content */}
-      {activeTab === 'players' ? (
+      {/* TAB 1: PLAYERS & ASSETS */}
+      {activeTab === 'players' && (
         <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
           {game.players.map((player, idx) => {
             const isTurn = idx === game.turnIndex && !player.isBankrupt;
@@ -155,9 +220,7 @@ export const PlayersSidebar: React.FC = () => {
                   <div className="flex flex-wrap gap-1 mt-2.5 pt-2 border-t border-slate-800/80">
                     {ownedCells.map((cell) => {
                       const pState = game.properties[cell.id];
-                      const bgHex = cell.group
-                        ? COLOR_GROUP_META[cell.group].hex
-                        : '#334155';
+                      const bgHex = getCellDisplayColor(cell);
                       return (
                         <button
                           key={cell.id}
@@ -190,6 +253,59 @@ export const PlayersSidebar: React.FC = () => {
             );
           })}
 
+          {/* Compact Unowned Properties Summary Card right below players */}
+          <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                <Store className="w-3.5 h-3.5 text-emerald-400" />
+                Некуплені поля ({unownedCells.length})
+              </span>
+              {unownedCells.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('unowned')}
+                  className="text-[11px] font-semibold text-sky-400 hover:text-sky-300"
+                >
+                  За групами →
+                </button>
+              )}
+            </div>
+
+            {unownedCells.length === 0 ? (
+              <div className="text-[11px] text-slate-400">
+                Усі ділянки на полі вже розкуплено!
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1">
+                {unownedCells.map((cell) => {
+                  const hex = getCellDisplayColor(cell);
+                  const isSelected = selectedCellId === cell.id;
+                  return (
+                    <button
+                      key={cell.id}
+                      type="button"
+                      onClick={() => selectCell(cell.id)}
+                      style={{ borderLeftColor: hex }}
+                      className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-l-4 transition ${
+                        isSelected
+                          ? 'bg-slate-800 border-amber-400 text-white'
+                          : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80 text-slate-200'
+                      }`}
+                    >
+                      <span>
+                        {getCellTypePrefix(cell)}
+                        {cell.shortName}
+                      </span>
+                      <span className="font-extrabold text-amber-300">
+                        {cell.price}₴
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Bank Building Supply Info */}
           <div className="bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between text-[11px] text-slate-400">
             <span>Резерв банку:</span>
@@ -198,7 +314,194 @@ export const PlayersSidebar: React.FC = () => {
             </span>
           </div>
         </div>
-      ) : (
+      )}
+
+      {/* TAB 2: FULL GROUPED LIST OF UNOWNED PROPERTIES (WITH COLOR & PRICE) */}
+      {activeTab === 'unowned' && (
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+          <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+            <span>Доступно у Банку:</span>
+            <span className="font-bold text-emerald-400">
+              {unownedCells.length} з {allBuyableCells.length} полів
+            </span>
+          </div>
+
+          {unownedCells.length === 0 ? (
+            <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-6 text-center space-y-1">
+              <div className="text-2xl">🎉</div>
+              <div className="text-sm font-bold text-white">
+                Усі поля розкуплені!
+              </div>
+              <div className="text-xs text-slate-400">
+                Жодної вільної ділянки в Банку не залишилося — час домовлятися про обміни.
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Color Groups */}
+              {COLOR_ORDER.map((group) => {
+                const totalInGroup = UKRAINE_BOARD.cells.filter(
+                  (c) => c.type === 'STREET' && c.group === group
+                );
+                const freeInGroup = totalInGroup.filter(
+                  (c) => game.properties[c.id]?.ownerId === null
+                );
+                if (freeInGroup.length === 0) return null;
+
+                const meta = COLOR_GROUP_META[group];
+
+                return (
+                  <div
+                    key={group}
+                    className="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden"
+                  >
+                    <div className="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-3.5 h-3.5 rounded-sm shrink-0 border border-white/25 shadow-sm"
+                          style={{ backgroundColor: meta.hex }}
+                        />
+                        <span className="text-xs font-bold text-slate-200 truncate">
+                          {meta.name}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                        {freeInGroup.length}/{totalInGroup.length} вільно
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-slate-800/60">
+                      {freeInGroup.map((cell) => {
+                        const isSelected = selectedCellId === cell.id;
+                        return (
+                          <button
+                            key={cell.id}
+                            type="button"
+                            onClick={() => selectCell(cell.id)}
+                            className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
+                              isSelected
+                                ? 'bg-amber-400/15 text-white'
+                                : 'hover:bg-slate-800/60 text-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2 h-5 rounded-full shrink-0"
+                                style={{ backgroundColor: meta.hex }}
+                              />
+                              <span className="text-xs font-semibold truncate">
+                                {cell.name}
+                              </span>
+                            </div>
+                            <span className="text-xs font-extrabold text-amber-300 bg-slate-900 border border-slate-700/80 px-2 py-0.5 rounded-md shrink-0">
+                              {cell.price} ₴
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Transport Hubs (Railroads) */}
+              {unownedRailroads.length > 0 && (
+                <div className="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+                  <div className="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 rounded-sm bg-slate-500 shrink-0 border border-white/25" />
+                      <span className="text-xs font-bold text-slate-200">
+                        Транспортні вузли
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {unownedRailroads.length}/4 вільно
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-800/60">
+                    {unownedRailroads.map((cell) => {
+                      const isSelected = selectedCellId === cell.id;
+                      return (
+                        <button
+                          key={cell.id}
+                          type="button"
+                          onClick={() => selectCell(cell.id)}
+                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
+                            isSelected
+                              ? 'bg-amber-400/15 text-white'
+                              : 'hover:bg-slate-800/60 text-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-2 h-5 rounded-full bg-slate-500 shrink-0" />
+                            <span className="text-xs font-semibold truncate">
+                              {getCellTypePrefix(cell)}
+                              {cell.name}
+                            </span>
+                          </div>
+                          <span className="text-xs font-extrabold text-amber-300 bg-slate-900 border border-slate-700/80 px-2 py-0.5 rounded-md shrink-0">
+                            {cell.price} ₴
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Utilities */}
+              {unownedUtilities.length > 0 && (
+                <div className="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+                  <div className="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 rounded-sm bg-teal-600 shrink-0 border border-white/25" />
+                      <span className="text-xs font-bold text-slate-200">
+                        Інфраструктура
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {unownedUtilities.length}/2 вільно
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-800/60">
+                    {unownedUtilities.map((cell) => {
+                      const isSelected = selectedCellId === cell.id;
+                      return (
+                        <button
+                          key={cell.id}
+                          type="button"
+                          onClick={() => selectCell(cell.id)}
+                          className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
+                            isSelected
+                              ? 'bg-amber-400/15 text-white'
+                              : 'hover:bg-slate-800/60 text-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-2 h-5 rounded-full bg-teal-600 shrink-0" />
+                            <span className="text-xs font-semibold truncate">
+                              {getCellTypePrefix(cell)}
+                              {cell.name}
+                            </span>
+                          </div>
+                          <span className="text-xs font-extrabold text-amber-300 bg-slate-900 border border-slate-700/80 px-2 py-0.5 rounded-md shrink-0">
+                            {cell.price} ₴
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: EVENT LOGS */}
+      {activeTab === 'logs' && (
         <div className="flex-1 overflow-y-auto p-3 space-y-1.5 text-xs">
           {game.logs.map((entry) => (
             <div

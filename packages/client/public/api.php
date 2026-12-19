@@ -308,6 +308,7 @@ switch ($op) {
                     'enableAuctions' => true,
                     'doubleRentOnMonopoly' => true,
                     'freeParkingJackpot' => false,
+                    'houseBuildMode' => 'ANYWHERE',
                 ),
                 'seats' => array(
                     array(

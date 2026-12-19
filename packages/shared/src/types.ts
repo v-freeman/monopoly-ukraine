@@ -68,12 +68,15 @@ export interface BoardConfig {
   chestCards: CardConfig[];
 }
 
+export type HouseBuildMode = 'ANYWHERE' | 'ON_LANDING';
+
 export interface GameSettings {
   startingCash: number;
   salary: number;
   enableAuctions: boolean;
   doubleRentOnMonopoly: boolean;
   freeParkingJackpot: boolean;
+  houseBuildMode: HouseBuildMode;
 }
 
 export type BotPersonality = 'balanced' | 'aggressive' | 'cautious';
