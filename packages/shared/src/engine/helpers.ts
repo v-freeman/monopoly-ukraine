@@ -122,6 +122,22 @@ export function canBuildHouse(
   if (prop.houses >= 5) {
     return { ok: false, reason: 'Тут уже збудовано готель' };
   }
+
+  const buildLimit = state.settings.houseBuildLimit ?? 'ONE_PER_CELL';
+  const builtThisTurn = state.builtCellIdsThisTurn ?? [];
+  if (buildLimit === 'ONE_PER_TURN' && builtThisTurn.length >= 1) {
+    return {
+      ok: false,
+      reason: 'Ліміт партії: не більше 1 будинку загалом за один хід',
+    };
+  }
+  if (buildLimit === 'ONE_PER_CELL' && builtThisTurn.includes(cellId)) {
+    return {
+      ok: false,
+      reason: 'На цій клітинці вже збудовано будинок у цьому ході (макс. 1 за хід)',
+    };
+  }
+
   if (player.balance < cell.houseCost) {
     return { ok: false, reason: 'Недостатньо коштів для будівництва' };
   }

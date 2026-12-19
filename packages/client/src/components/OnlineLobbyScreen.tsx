@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BotPersonality, HouseBuildMode } from '@monopoly/shared';
+import {
+  BotPersonality,
+  HouseBuildLimit,
+  HouseBuildMode,
+} from '@monopoly/shared';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   BookOpen,
@@ -459,6 +463,51 @@ export const OnlineLobbyScreen: React.FC = () => {
                             updateOnlineSettings({ houseBuildMode: opt.id })
                           }
                           className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition disabled:cursor-default ${
+                            active
+                              ? 'bg-amber-400/15 border-amber-400 text-amber-200'
+                              : 'bg-slate-950/60 border-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 bg-slate-900/80 px-2.5 py-2 rounded-lg border border-slate-800 space-y-1.5">
+                  <div className="font-semibold text-slate-300">
+                    🏘️ Ліміт будівництва за хід:
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        {
+                          id: 'ONE_PER_CELL',
+                          label: 'Не більше 1 на клітинку',
+                        },
+                        {
+                          id: 'ONE_PER_TURN',
+                          label: 'Лише 1 за весь хід',
+                        },
+                        {
+                          id: 'UNLIMITED',
+                          label: 'Без ліміту за хід',
+                        },
+                      ] as { id: HouseBuildLimit; label: string }[]
+                    ).map((opt) => {
+                      const active =
+                        (onlineLobby.settings.houseBuildLimit ??
+                          'ONE_PER_CELL') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateOnlineSettings({ houseBuildLimit: opt.id })
+                          }
+                          className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold transition disabled:cursor-default ${
                             active
                               ? 'bg-amber-400/15 border-amber-400 text-amber-200'
                               : 'bg-slate-950/60 border-slate-800 text-slate-400'

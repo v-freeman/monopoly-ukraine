@@ -70,6 +70,8 @@ export interface BoardConfig {
 
 export type HouseBuildMode = 'ANYWHERE' | 'ON_LANDING';
 
+export type HouseBuildLimit = 'ONE_PER_CELL' | 'ONE_PER_TURN' | 'UNLIMITED';
+
 export interface GameSettings {
   startingCash: number;
   salary: number;
@@ -77,6 +79,7 @@ export interface GameSettings {
   doubleRentOnMonopoly: boolean;
   freeParkingJackpot: boolean;
   houseBuildMode: HouseBuildMode;
+  houseBuildLimit: HouseBuildLimit;
 }
 
 export type BotPersonality = 'balanced' | 'aggressive' | 'cautious';
@@ -183,6 +186,8 @@ export interface GameState {
   freeParkingPot: number;
   bankHousesLeft: number;
   bankHotelsLeft: number;
+  /** Cell IDs where the active player has already built a house/hotel during the current turn */
+  builtCellIdsThisTurn?: number[];
   players: Player[];
   properties: Record<number, PropertyState>;
   decks: {

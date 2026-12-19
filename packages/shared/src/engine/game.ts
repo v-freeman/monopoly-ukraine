@@ -29,6 +29,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   doubleRentOnMonopoly: true,
   freeParkingJackpot: false,
   houseBuildMode: 'ANYWHERE',
+  houseBuildLimit: 'ONE_PER_CELL',
 };
 
 function shuffle<T>(arr: T[]): T[] {
@@ -112,6 +113,7 @@ export function createInitialGameState(
     freeParkingPot: 0,
     bankHousesLeft: 32,
     bankHotelsLeft: 12,
+    builtCellIdsThisTurn: [],
     players,
     properties,
     decks: {
@@ -195,6 +197,7 @@ function advanceToNextPlayer(state: GameState): void {
   state.turnNumber += 1;
   state.doublesStreak = 0;
   state.canRollAgain = false;
+  state.builtCellIdsThisTurn = [];
   state.lastCard = null;
   state.activeAuction = null;
   state.activeTrade = null;
@@ -1030,6 +1033,11 @@ export function applyGameAction(
       const cost = cell.houseCost ?? 0;
 
       currentPlayer.balance -= cost;
+      if (!state.builtCellIdsThisTurn) {
+        state.builtCellIdsThisTurn = [];
+      }
+      state.builtCellIdsThisTurn.push(action.cellId);
+
       if (prop.houses === 4) {
         prop.houses = 5;
         state.bankHotelsLeft -= 1;

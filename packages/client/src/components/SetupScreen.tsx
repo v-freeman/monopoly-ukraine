@@ -3,6 +3,7 @@ import {
   BotPersonality,
   DEFAULT_GAME_SETTINGS,
   GameSettings,
+  HouseBuildLimit,
   HouseBuildMode,
   PlayerSetupInput,
 } from '@monopoly/shared';
@@ -152,7 +153,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-block text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                Українське видання • Онлайн + PWA
+                Українське видання • Онлайн + PWA • v1.3.5
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Монополія: Міста України
@@ -507,6 +508,61 @@ export const SetupScreen: React.FC = () => {
                               setSettings({
                                 ...settings,
                                 houseBuildMode: opt.id,
+                              })
+                            }
+                            className={`text-left px-3 py-2 rounded-lg border transition ${
+                              active
+                                ? 'bg-amber-400/15 border-amber-400 text-amber-200 shadow-sm'
+                                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            <div className="text-xs font-extrabold">
+                              {opt.label}
+                            </div>
+                            <div className="text-[10px] opacity-80">
+                              {opt.sub}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2 bg-slate-900/70 px-3 py-2.5 rounded-lg border border-slate-800 space-y-2">
+                    <div className="text-xs sm:text-sm font-semibold text-slate-200">
+                      🏘️ Ліміт будівництва будинків за хід:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {(
+                        [
+                          {
+                            id: 'ONE_PER_CELL',
+                            label: 'Не більше 1 на клітинку',
+                            sub: 'По +1 на місто за хід',
+                          },
+                          {
+                            id: 'ONE_PER_TURN',
+                            label: 'Лише 1 за весь хід',
+                            sub: '1 будинок на все поле',
+                          },
+                          {
+                            id: 'UNLIMITED',
+                            label: 'Без ліміту за хід',
+                            sub: 'Скільки вистачить коштів',
+                          },
+                        ] as { id: HouseBuildLimit; label: string; sub: string }[]
+                      ).map((opt) => {
+                        const active =
+                          (settings.houseBuildLimit ?? 'ONE_PER_CELL') ===
+                          opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setSettings({
+                                ...settings,
+                                houseBuildLimit: opt.id,
                               })
                             }
                             className={`text-left px-3 py-2 rounded-lg border transition ${

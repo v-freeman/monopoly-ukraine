@@ -309,6 +309,7 @@ switch ($op) {
                     'doubleRentOnMonopoly' => true,
                     'freeParkingJackpot' => false,
                     'houseBuildMode' => 'ANYWHERE',
+                    'houseBuildLimit' => 'ONE_PER_CELL',
                 ),
                 'seats' => array(
                     array(

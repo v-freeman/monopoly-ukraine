@@ -141,11 +141,11 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(true);
   });
 
-  it('enforces ON_LANDING house build mode only when standing on the target street', () => {
+  it('enforces ON_LANDING house build mode and ONE_PER_CELL / ONE_PER_TURN / UNLIMITED limits', () => {
+    // 1. Default ONE_PER_CELL with ON_LANDING: at most 1 house on the landed cell per turn
     let state = createInitialGameState(SAMPLE_PLAYERS, {
       houseBuildMode: 'ON_LANDING',
     });
-    // p-1 owns brown monopoly: Ужгород (1) and Чернівці (3)
     state.properties[1].ownerId = 'p-1';
     state.properties[3].ownerId = 'p-1';
     state.players[0].position = 3; // standing on Чернівці (3)
@@ -154,7 +154,7 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     // Cannot build on Ужгород (1) while standing on Чернівці (3)
     expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 1).ok).toBe(false);
 
-    // Can build on Чернівці (3) while standing on it, even multiple levels without waiting for Ужгород
+    // Build 1st house on Чернівці (3) -> allowed
     expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(true);
     state = applyGameAction(state, {
       type: 'BUILD_HOUSE',
@@ -162,13 +162,98 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
       cellId: 3,
     });
     expect(state.properties[3].houses).toBe(1);
-    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(true);
-    state = applyGameAction(state, {
+
+    // 2nd house on Чернівці (3) in the SAME turn -> blocked by ONE_PER_CELL!
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 3).ok).toBe(false);
+
+    // 2. UNLIMITED with ON_LANDING: allows multiple levels in one turn
+    let unlimitedState = createInitialGameState(SAMPLE_PLAYERS, {
+      houseBuildMode: 'ON_LANDING',
+      houseBuildLimit: 'UNLIMITED',
+    });
+    unlimitedState.properties[1].ownerId = 'p-1';
+    unlimitedState.properties[3].ownerId = 'p-1';
+    unlimitedState.players[0].position = 3;
+    unlimitedState.phase = 'MANAGEMENT';
+
+    unlimitedState = applyGameAction(unlimitedState, {
       type: 'BUILD_HOUSE',
       playerId: 'p-1',
       cellId: 3,
     });
-    expect(state.properties[3].houses).toBe(2);
+    unlimitedState = applyGameAction(unlimitedState, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 3,
+    });
+    expect(unlimitedState.properties[3].houses).toBe(2);
+
+    // 3. ONE_PER_CELL with ANYWHERE: allows 1 house on each street of monopoly, blocks 2nd wave in same turn
+    let perCellState = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { houseBuildMode: 'ANYWHERE', houseBuildLimit: 'ONE_PER_CELL' },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    perCellState.properties[1].ownerId = 'p-1';
+    perCellState.properties[3].ownerId = 'p-1';
+    perCellState.phase = 'MANAGEMENT';
+
+    perCellState = applyGameAction(perCellState, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 1,
+    });
+    perCellState = applyGameAction(perCellState, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 3,
+    });
+    expect(perCellState.properties[1].houses).toBe(1);
+    expect(perCellState.properties[3].houses).toBe(1);
+    // Even though houses are now even (1 and 1), building a 2nd house on cell 1 in the same turn is blocked
+    expect(canBuildHouse(perCellState, UKRAINE_BOARD, 'p-1', 1).ok).toBe(false);
+
+    // Advance turn to p-2 and back to p-1 -> per-turn limit resets!
+    perCellState = applyGameAction(perCellState, {
+      type: 'END_TURN',
+      playerId: 'p-1',
+    });
+    perCellState = applyGameAction(perCellState, {
+      type: 'ROLL_DICE',
+      playerId: 'p-2',
+      forcedDice: [1, 3],
+    });
+    perCellState = applyGameAction(perCellState, {
+      type: 'END_TURN',
+      playerId: 'p-2',
+    });
+    perCellState = applyGameAction(perCellState, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [1, 3],
+    });
+    expect(canBuildHouse(perCellState, UKRAINE_BOARD, 'p-1', 1).ok).toBe(true);
+
+    // 4. ONE_PER_TURN: allows only 1 house across the entire board per turn
+    let perTurnState = createInitialGameState(SAMPLE_PLAYERS, {
+      houseBuildMode: 'ANYWHERE',
+      houseBuildLimit: 'ONE_PER_TURN',
+    });
+    perTurnState.properties[1].ownerId = 'p-1';
+    perTurnState.properties[3].ownerId = 'p-1';
+    perTurnState.phase = 'MANAGEMENT';
+
+    perTurnState = applyGameAction(perTurnState, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 1,
+    });
+    expect(perTurnState.properties[1].houses).toBe(1);
+    // Sibling street Чернівці (3) is also blocked until next turn
+    expect(canBuildHouse(perTurnState, UKRAINE_BOARD, 'p-1', 3).ok).toBe(false);
   });
 
   it('sends player to Jail after 3 consecutive doubles', () => {
