@@ -24,8 +24,67 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(UKRAINE_BOARD.cells[39].name).toBe('Київ');
   });
 
-  it('handles buying a city and starting an auction on decline', () => {
+  it('determines turn order from highest to lowest dice roll including tie-breakers', () => {
     let state = createInitialGameState(SAMPLE_PLAYERS);
+    expect(state.phase).toBe('TURN_ORDER_ROLL');
+    expect(state.turnOrder?.currentRollerId).toBe('p-1');
+
+    // Round 1: p-1 rolls 3+4=7, p-2 rolls 5+2=7 (tie!), p-3 rolls 1+2=3 (lowest -> last)
+    state = applyGameAction(state, {
+      type: 'ROLL_TURN_ORDER',
+      playerId: 'p-1',
+      forcedDice: [3, 4],
+    });
+    state = applyGameAction(state, {
+      type: 'ROLL_TURN_ORDER',
+      playerId: 'p-2',
+      forcedDice: [5, 2],
+    });
+    state = applyGameAction(state, {
+      type: 'ROLL_TURN_ORDER',
+      playerId: 'p-3',
+      forcedDice: [1, 2],
+    });
+
+    // Tie-breaker round between p-1 and p-2 (p-3 already locked at bottom)
+    expect(state.phase).toBe('TURN_ORDER_ROLL');
+    expect(state.turnOrder?.isFinalized).toBe(false);
+    expect(state.turnOrder?.round).toBe(2);
+    expect(state.turnOrder?.currentRollerId).toBe('p-1');
+
+    // p-1 rolls 2+3=5, p-2 rolls 6+5=11 -> p-2 wins 1st, p-1 is 2nd, p-3 is 3rd (last)
+    state = applyGameAction(state, {
+      type: 'ROLL_TURN_ORDER',
+      playerId: 'p-1',
+      forcedDice: [2, 3],
+    });
+    state = applyGameAction(state, {
+      type: 'ROLL_TURN_ORDER',
+      playerId: 'p-2',
+      forcedDice: [6, 5],
+    });
+
+    expect(state.turnOrder?.isFinalized).toBe(true);
+    expect(state.players.map((p) => p.id)).toEqual(['p-2', 'p-1', 'p-3']);
+
+    // First player (p-2) starts Turn 1
+    state = applyGameAction(state, {
+      type: 'START_FIRST_TURN',
+      playerId: 'p-2',
+    });
+    expect(state.phase).toBe('ROLL_DICE');
+    expect(state.players[state.turnIndex].id).toBe('p-2');
+  });
+
+  it('handles buying a city and starting an auction on decline', () => {
+    let state = createInitialGameState(
+      SAMPLE_PLAYERS,
+      undefined,
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
     // Player 1 rolls 1 + 2 = 3 -> lands on Чернівці (price 60)
     state = applyGameAction(state, {
       type: 'ROLL_DICE',
@@ -113,7 +172,14 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
   });
 
   it('sends player to Jail after 3 consecutive doubles', () => {
-    let state = createInitialGameState(SAMPLE_PLAYERS);
+    let state = createInitialGameState(
+      SAMPLE_PLAYERS,
+      undefined,
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
 
     // 1st double: 3+3 -> Тернопіль (6)
     state = applyGameAction(state, {
@@ -146,7 +212,14 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
   });
 
   it('handles DEBT_RESOLUTION, asset liquidation, and BANKRUPTCY -> GAME_OVER', () => {
-    let state = createInitialGameState([SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]]);
+    let state = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      undefined,
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
     // p-2 owns Київ (39) with a hotel (rent 2000) and Буковель (37)
     state.properties[37] = { ownerId: 'p-2', houses: 5, isMortgaged: false };
     state.properties[39] = { ownerId: 'p-2', houses: 5, isMortgaged: false };

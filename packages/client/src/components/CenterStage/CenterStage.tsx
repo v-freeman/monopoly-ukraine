@@ -224,6 +224,37 @@ export const CenterStage: React.FC = () => {
           </div>
         ) : isHumanTurn ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5 md:gap-2">
+            {game.phase === 'TURN_ORDER_ROLL' && game.turnOrder && (
+              !game.turnOrder.isFinalized ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({
+                      type: 'ROLL_TURN_ORDER',
+                      playerId: currentPlayer.id,
+                    })
+                  }
+                  className="w-full sm:w-auto min-w-[160px] md:min-w-[210px] inline-flex items-center justify-center gap-1.5 md:gap-2 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold text-xs md:text-sm py-2 md:py-2.5 px-4 md:px-6 rounded-xl shadow-lg transition"
+                >
+                  <Dices className="w-4 h-4 md:w-5 md:h-5" />
+                  Жеребкування ({currentPlayer.name})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({
+                      type: 'START_FIRST_TURN',
+                      playerId: currentPlayer.id,
+                    })
+                  }
+                  className="w-full sm:w-auto min-w-[160px] md:min-w-[210px] inline-flex items-center justify-center gap-1.5 md:gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs md:text-sm py-2 md:py-2.5 px-4 md:px-6 rounded-xl shadow-lg transition"
+                >
+                  🚀 Почати 1-й хід ({currentPlayer.name})
+                </button>
+              )
+            )}
+
             {game.phase === 'JAIL_DECISION' && (
               <>
                 <button

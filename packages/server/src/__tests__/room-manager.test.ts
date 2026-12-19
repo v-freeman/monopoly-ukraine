@@ -54,15 +54,15 @@ describe('Online RoomManager (@monopoly/server)', () => {
     const forged = rm.handlePlayerAction({
       roomCode,
       sessionToken: 'secret-guest-token',
-      action: { type: 'ROLL_DICE', playerId: 'p-1' },
+      action: { type: 'ROLL_TURN_ORDER', playerId: 'p-1' },
     });
     expect(forged.ok).toBe(false);
 
-    // 6. Host (p-1) rolls dice legitimately
+    // 6. Host (p-1) rolls turn-order dice legitimately
     const validRoll = rm.handlePlayerAction({
       roomCode,
       sessionToken: 'secret-host-token',
-      action: { type: 'ROLL_DICE', playerId: 'p-1' },
+      action: { type: 'ROLL_TURN_ORDER', playerId: 'p-1' },
     });
     expect(validRoll.ok).toBe(true);
   });

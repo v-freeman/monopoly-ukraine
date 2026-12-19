@@ -522,7 +522,9 @@ export class RoomManager {
     const safeAction: GameAction =
       params.action.type === 'ROLL_DICE'
         ? { type: 'ROLL_DICE', playerId: seat.playerId }
-        : params.action;
+        : params.action.type === 'ROLL_TURN_ORDER'
+          ? { type: 'ROLL_TURN_ORDER', playerId: seat.playerId }
+          : params.action;
 
     const prev = room.gameState;
     const next = applyGameAction(prev, safeAction, UKRAINE_BOARD);
@@ -590,13 +592,16 @@ export class RoomManager {
     const actor = room.gameState.players.find((p) => p.id === actorId);
     if (!actor || !actor.isBot || actor.isBankrupt) return;
 
-    // Allow enough time for 3D pawn step animation after ROLL_DICE
+    // Allow enough time for 3D pawn step animation after ROLL_DICE or podium reading after TURN_ORDER_ROLL
     const delayMs =
-      lastActionType === 'ROLL_DICE'
-        ? 1550
-        : room.gameState.phase === 'AUCTION'
-          ? 520
-          : 750;
+      room.gameState.phase === 'TURN_ORDER_ROLL' &&
+      room.gameState.turnOrder?.isFinalized
+        ? 1800
+        : lastActionType === 'ROLL_DICE'
+          ? 1550
+          : room.gameState.phase === 'AUCTION'
+            ? 520
+            : 750;
 
     room.botTimer = setTimeout(() => {
       room.botTimer = null;

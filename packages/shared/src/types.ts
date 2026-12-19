@@ -135,7 +135,23 @@ export interface TradeOffer {
   requestJailCards: number;
 }
 
+export interface TurnOrderRollEntry {
+  playerId: string;
+  dice: [number, number] | null;
+  sum: number | null;
+  /** Roll sums across round 1 and any tie-breaker rounds */
+  history: number[];
+}
+
+export interface TurnOrderState {
+  round: number;
+  rolls: TurnOrderRollEntry[];
+  currentRollerId: string | null;
+  isFinalized: boolean;
+}
+
 export type TurnPhase =
+  | 'TURN_ORDER_ROLL'
   | 'JAIL_DECISION'
   | 'ROLL_DICE'
   | 'BUY_DECISION'
@@ -174,6 +190,7 @@ export interface GameState {
     chest: number[];
   };
   lastCard: CardConfig | null;
+  turnOrder?: TurnOrderState | null;
   pendingDebt: PendingDebt | null;
   activeAuction: AuctionState | null;
   activeTrade: TradeOffer | null;
@@ -191,6 +208,12 @@ export interface PlayerSetupInput {
 }
 
 export type GameAction =
+  | {
+      type: 'ROLL_TURN_ORDER';
+      playerId: string;
+      forcedDice?: [number, number];
+    }
+  | { type: 'START_FIRST_TURN'; playerId: string }
   | { type: 'ROLL_DICE'; playerId: string; forcedDice?: [number, number] }
   | { type: 'PAY_JAIL_FINE'; playerId: string }
   | { type: 'USE_JAIL_CARD'; playerId: string }

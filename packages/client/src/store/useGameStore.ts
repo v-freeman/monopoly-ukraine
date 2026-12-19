@@ -298,6 +298,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     } else {
       if (prev && next.phase === 'GAME_OVER' && prev.phase !== 'GAME_OVER') {
         soundFX.playWin();
+      } else if (actionType === 'ROLL_TURN_ORDER') {
+        soundFX.playDice();
       } else if (
         actionType === 'BUY_PROPERTY' ||
         actionType === 'BUILD_HOUSE' ||
@@ -1103,7 +1105,9 @@ export const useGameStore = create<GameStore>((set, get) => {
           const safeAction: GameAction =
             action.type === 'ROLL_DICE'
               ? { type: 'ROLL_DICE', playerId: action.playerId }
-              : action;
+              : action.type === 'ROLL_TURN_ORDER'
+                ? { type: 'ROLL_TURN_ORDER', playerId: action.playerId }
+                : action;
 
           const next = applyGameAction(prev, safeAction, UKRAINE_BOARD);
           if (next === prev) return;

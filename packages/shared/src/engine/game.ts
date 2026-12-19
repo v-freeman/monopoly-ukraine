@@ -59,7 +59,8 @@ export function createInitialGameState(
   partialSettings?: Partial<GameSettings>,
   board: BoardConfig = UKRAINE_BOARD,
   mode: 'LOCAL' | 'ONLINE' = 'LOCAL',
-  roomId = 'LOCAL-ROOM'
+  roomId = 'LOCAL-ROOM',
+  skipTurnOrderRoll = false
 ): GameState {
   if (playerInputs.length < 2 || playerInputs.length > 6) {
     throw new Error('Кількість гравців має бути від 2 до 6');
@@ -103,7 +104,7 @@ export function createInitialGameState(
     settings,
     turnIndex: 0,
     turnNumber: 1,
-    phase: 'ROLL_DICE',
+    phase: skipTurnOrderRoll ? 'ROLL_DICE' : 'TURN_ORDER_ROLL',
     doublesStreak: 0,
     canRollAgain: false,
     lastDice: null,
@@ -118,6 +119,19 @@ export function createInitialGameState(
       chest: shuffle(board.chestCards.map((c) => c.id)),
     },
     lastCard: null,
+    turnOrder: skipTurnOrderRoll
+      ? null
+      : {
+          round: 1,
+          rolls: players.map((p) => ({
+            playerId: p.id,
+            dice: null,
+            sum: null,
+            history: [],
+          })),
+          currentRollerId: players[0].id,
+          isFinalized: false,
+        },
     pendingDebt: null,
     activeAuction: null,
     activeTrade: null,
@@ -125,7 +139,9 @@ export function createInitialGameState(
     logs: [
       makeLog(
         1,
-        `Партію розпочато! Першим ходить ${players[0].name}.`,
+        skipTurnOrderRoll
+          ? `Партію розпочато! Першим ходить ${players[0].name}.`
+          : `🎲 Жеребкування черговості ходів! Кидайте кубики — у кого більше, той ходить першим.`,
         'info'
       ),
     ],
@@ -547,6 +563,16 @@ function finalizeAuctionWinner(
   state.phase = 'MANAGEMENT';
 }
 
+function compareTurnOrderHistory(a: number[], b: number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const va = a[i] ?? 0;
+    const vb = b[i] ?? 0;
+    if (vb !== va) return vb - va;
+  }
+  return 0;
+}
+
 export function applyGameAction(
   prevState: GameState,
   action: GameAction,
@@ -560,6 +586,131 @@ export function applyGameAction(
   const currentPlayer = getCurrentPlayer(state);
 
   switch (action.type) {
+    case 'ROLL_TURN_ORDER': {
+      const to = state.turnOrder;
+      if (
+        state.phase !== 'TURN_ORDER_ROLL' ||
+        !to ||
+        to.isFinalized ||
+        to.currentRollerId !== action.playerId
+      ) {
+        return prevState;
+      }
+
+      const roller = getPlayerById(state, action.playerId);
+      const entry = to.rolls.find((r) => r.playerId === action.playerId);
+      if (!roller || !entry || entry.dice !== null) {
+        return prevState;
+      }
+
+      const d1 = action.forcedDice
+        ? action.forcedDice[0]
+        : Math.floor(Math.random() * 6) + 1;
+      const d2 = action.forcedDice
+        ? action.forcedDice[1]
+        : Math.floor(Math.random() * 6) + 1;
+      const sum = d1 + d2;
+
+      state.lastDice = [d1, d2];
+      entry.dice = [d1, d2];
+      entry.sum = sum;
+      entry.history.push(sum);
+
+      addLog(
+        state,
+        `🎲 ${roller.name} кидає на черговість: ${d1} + ${d2} = ${sum}.`,
+        'info'
+      );
+
+      const nextPending = to.rolls.find((r) => r.dice === null);
+      if (nextPending) {
+        to.currentRollerId = nextPending.playerId;
+        const nextIdx = state.players.findIndex(
+          (p) => p.id === nextPending.playerId
+        );
+        if (nextIdx !== -1) state.turnIndex = nextIdx;
+        return state;
+      }
+
+      // Check for ties among players sharing identical roll history
+      const countsByKey = new Map<string, number>();
+      for (const r of to.rolls) {
+        const key = r.history.join(',');
+        countsByKey.set(key, (countsByKey.get(key) ?? 0) + 1);
+      }
+
+      const hasTies =
+        to.round < 5 &&
+        Array.from(countsByKey.values()).some((count) => count > 1);
+
+      to.rolls.sort((a, b) => compareTurnOrderHistory(a.history, b.history));
+
+      if (hasTies) {
+        const tiedNames: string[] = [];
+        for (const r of to.rolls) {
+          const key = r.history.join(',');
+          if ((countsByKey.get(key) ?? 0) > 1) {
+            r.dice = null;
+            const p = getPlayerById(state, r.playerId);
+            if (p) tiedNames.push(p.name);
+          }
+        }
+        to.round += 1;
+        const firstTied = to.rolls.find((r) => r.dice === null)!;
+        to.currentRollerId = firstTied.playerId;
+        const nextIdx = state.players.findIndex(
+          (p) => p.id === firstTied.playerId
+        );
+        if (nextIdx !== -1) state.turnIndex = nextIdx;
+        addLog(
+          state,
+          `⚔️ Нічия між гравцями (${tiedNames.join(', ')}) — додатковий кидок для визначення черговості!`,
+          'alert'
+        );
+        return state;
+      }
+
+      // Finalize player turn order from highest roll to lowest roll
+      const playerMap = new Map(state.players.map((p) => [p.id, p]));
+      state.players = to.rolls
+        .map((r) => playerMap.get(r.playerId))
+        .filter((p): p is Player => Boolean(p));
+
+      to.isFinalized = true;
+      to.currentRollerId = null;
+      state.turnIndex = 0;
+
+      const orderSummary = state.players
+        .map((p, idx) => `${idx + 1}. ${p.name}`)
+        .join(' → ');
+      addLog(
+        state,
+        `🏆 Послідовність ходів визначено: ${orderSummary}!`,
+        'alert'
+      );
+      return state;
+    }
+
+    case 'START_FIRST_TURN': {
+      if (
+        state.phase !== 'TURN_ORDER_ROLL' ||
+        !state.turnOrder?.isFinalized ||
+        action.playerId !== state.players[0]?.id
+      ) {
+        return prevState;
+      }
+      state.phase = 'ROLL_DICE';
+      state.turnIndex = 0;
+      state.lastDice = null;
+      state.turnOrder = null;
+      addLog(
+        state,
+        `🚀 Гру розпочато! Першим ходить ${state.players[0].name}.`,
+        'info'
+      );
+      return state;
+    }
+
     case 'DISMISS_CARD': {
       state.lastCard = null;
       return state;

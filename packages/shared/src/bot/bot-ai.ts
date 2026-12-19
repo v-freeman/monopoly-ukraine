@@ -24,6 +24,12 @@ import {
 
 export function getActiveActorId(state: GameState): string | null {
   if (state.phase === 'GAME_OVER') return null;
+  if (state.phase === 'TURN_ORDER_ROLL' && state.turnOrder) {
+    if (state.turnOrder.isFinalized) {
+      return state.players[0]?.id ?? null;
+    }
+    return state.turnOrder.currentRollerId;
+  }
   if (state.phase === 'AUCTION' && state.activeAuction) {
     return state.activeAuction.currentBidderId;
   }
@@ -297,6 +303,13 @@ export function computeNextBotAction(
   const reserve = getReserveThreshold(bot);
 
   switch (state.phase) {
+    case 'TURN_ORDER_ROLL': {
+      if (state.turnOrder?.isFinalized) {
+        return { type: 'START_FIRST_TURN', playerId: bot.id };
+      }
+      return { type: 'ROLL_TURN_ORDER', playerId: bot.id };
+    }
+
     case 'JAIL_DECISION': {
       const buyableCells = board.cells.filter(isBuyableCell);
       const unownedCount = buyableCells.filter(

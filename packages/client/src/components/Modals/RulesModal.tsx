@@ -166,12 +166,10 @@ export const RulesModal: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
                     <div className="font-bold text-amber-300 mb-1">
-                      1. Кидок кубиків
+                      1. Жеребкування та кидок кубиків
                     </div>
                     <p className="text-xs text-slate-300">
-                      Натисніть <strong>«Кинути кубики»</strong> у центрі дошки. Ваша
-                      фішка автоматично переміститься за годинниковою стрілкою на суму
-                      очок, що випала (від 2 до 12).
+                      На старті партії всі кидають кубики на черговість: у кого більше — ходить першим, у кого менше — останнім. Далі у свій хід натискайте <strong>«Кинути кубики»</strong> для руху фішки по полю.
                     </p>
                   </div>
 

@@ -7,13 +7,26 @@ import {
 import {
   AlertTriangle,
   Check,
+  Dices,
   Gavel,
   Handshake,
+  Play,
   Skull,
+  Trophy,
   X,
 } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
+import { PlayerToken3D } from '../Common/PlayerToken3D';
 import { PropertyCardView } from './PropertyCardView';
+
+const DICE_DOTS: Record<number, string> = {
+  1: '⚀',
+  2: '⚁',
+  3: '⚂',
+  4: '⚃',
+  5: '⚄',
+  6: '⚅',
+};
 
 interface InteractiveStagePanelProps {
   fullWidth?: boolean;
@@ -104,6 +117,174 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
           cellId={selectedCellId}
           fullWidth={fullWidth}
         />
+      ) : /* 0. TURN ORDER DICE ROLL-OFF */
+      game.phase === 'TURN_ORDER_ROLL' && game.turnOrder ? (
+        <div
+          className={`${containerWidthClass} bg-slate-900 border-2 border-amber-400/75 rounded-xl p-3 space-y-2.5 shadow-xl text-xs`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-extrabold uppercase text-amber-300 text-xs">
+              {game.turnOrder.isFinalized ? (
+                <>
+                  <Trophy className="w-4 h-4" /> Черговість визначено
+                </>
+              ) : (
+                <>
+                  <Dices className="w-4 h-4" /> Жеребкування ходу
+                </>
+              )}
+            </span>
+            {game.turnOrder.round > 1 && !game.turnOrder.isFinalized && (
+              <span className="text-[10px] font-bold bg-rose-950 text-rose-200 border border-rose-700/60 px-2 py-0.5 rounded-full">
+                ⚔️ Розв’язання нічиєї
+              </span>
+            )}
+          </div>
+
+          <p className="text-[11px] text-slate-300">
+            {game.turnOrder.isFinalized
+              ? 'Гравців відсортовано від найбільшої суми кубиків до найменшої:'
+              : 'Кожен кидає кубики: у кого більше — ходить першим, у кого менше — останнім.'}
+          </p>
+
+          <div className="space-y-1.5 max-h-52 overflow-y-auto">
+            {[...game.turnOrder.rolls]
+              .sort((a, b) => {
+                const aHas = a.history.length > 0 ? 1 : 0;
+                const bHas = b.history.length > 0 ? 1 : 0;
+                if (aHas !== bHas) return bHas - aHas;
+                const len = Math.max(a.history.length, b.history.length);
+                for (let i = 0; i < len; i++) {
+                  const diff = (b.history[i] ?? 0) - (a.history[i] ?? 0);
+                  if (diff !== 0) return diff;
+                }
+                return 0;
+              })
+              .map((entry, idx) => {
+                const p = game.players.find((pl) => pl.id === entry.playerId);
+                if (!p) return null;
+                const isRollingNow =
+                  !game.turnOrder?.isFinalized &&
+                  game.turnOrder?.currentRollerId === p.id;
+                const rankLabel =
+                  idx === 0
+                    ? '🥇 1'
+                    : idx === 1
+                      ? '🥈 2'
+                      : idx === 2
+                        ? '🥉 3'
+                        : `#${idx + 1}`;
+
+                return (
+                  <div
+                    key={p.id}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border ${
+                      isRollingNow
+                        ? 'bg-amber-400/15 border-amber-400'
+                        : game.turnOrder?.isFinalized && idx === 0
+                          ? 'bg-emerald-500/15 border-emerald-500/60'
+                          : 'bg-slate-950/75 border-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {(game.turnOrder?.isFinalized ||
+                        entry.history.length > 0) && (
+                        <span className="text-[11px] font-extrabold text-amber-300 w-7 shrink-0">
+                          {rankLabel}
+                        </span>
+                      )}
+                      <PlayerToken3D
+                        avatar={p.avatar}
+                        color={p.color}
+                        variant="pawn"
+                        className="w-6 h-6 shrink-0"
+                      />
+                      <span className="font-bold text-slate-100 truncate">
+                        {p.name}
+                      </span>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      {entry.dice ? (
+                        <div className="inline-flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-700">
+                          {entry.history.length > 1 && (
+                            <span className="text-[10px] text-slate-400 mr-0.5">
+                              ({entry.history.slice(0, -1).join('=')})→
+                            </span>
+                          )}
+                          <span className="text-base leading-none text-white">
+                            {DICE_DOTS[entry.dice[0]]}
+                          </span>
+                          <span className="text-base leading-none text-white">
+                            {DICE_DOTS[entry.dice[1]]}
+                          </span>
+                          <span className="font-extrabold text-amber-300 ml-0.5">
+                            ={entry.sum}
+                          </span>
+                        </div>
+                      ) : isRollingNow ? (
+                        <span className="text-[11px] font-bold text-amber-300 animate-pulse">
+                          {entry.history.length > 0
+                            ? `Нічия (${entry.history[entry.history.length - 1]}) • Кидає...`
+                            : 'Кидає зараз...'}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-500">
+                          {entry.history.length > 0
+                            ? `Нічия (${entry.history[entry.history.length - 1]})`
+                            : 'Очікує'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+
+          {!game.turnOrder.isFinalized ? (
+            (() => {
+              const roller = game.players.find(
+                (p) => p.id === game.turnOrder?.currentRollerId
+              );
+              return canControlPlayer(game, myPlayerId, roller) && roller ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({ type: 'ROLL_TURN_ORDER', playerId: roller.id })
+                  }
+                  className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold py-2.5 px-4 rounded-xl shadow transition"
+                >
+                  <Dices className="w-4 h-4" />
+                  Кинути кубики ({roller.name})
+                </button>
+              ) : (
+                <div className="text-center text-[11px] text-sky-300 animate-pulse pt-0.5">
+                  {roller?.isBot
+                    ? `🤖 ${roller.name} кидає кубики...`
+                    : `⏳ Очікуємо кидок від ${roller?.name ?? 'гравця'}...`}
+                </div>
+              );
+            })()
+          ) : canControlPlayer(game, myPlayerId, game.players[0]) ? (
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({
+                  type: 'START_FIRST_TURN',
+                  playerId: game.players[0].id,
+                })
+              }
+              className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold py-2.5 px-4 rounded-xl shadow transition"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              Почати 1-й хід ({game.players[0].name})
+            </button>
+          ) : (
+            <div className="text-center text-[11px] text-emerald-300 animate-pulse pt-0.5">
+              🚀 Першим ходить {game.players[0]?.name}...
+            </div>
+          )}
+        </div>
       ) : /* 1. AUCTION ARENA */
       game.phase === 'AUCTION' && auction && activeBidder ? (
         <>

@@ -36,9 +36,11 @@ export function useBotRunner(): void {
     if (!actor || !actor.isBot || actor.isBankrupt) return;
 
     const delay =
-      game.phase === 'AUCTION'
-        ? Math.max(380, Math.floor(botSpeedMs * 0.65))
-        : Math.max(botSpeedMs, game.mode === 'ONLINE' ? 750 : botSpeedMs);
+      game.phase === 'TURN_ORDER_ROLL' && game.turnOrder?.isFinalized
+        ? 1800
+        : game.phase === 'AUCTION'
+          ? Math.max(380, Math.floor(botSpeedMs * 0.65))
+          : Math.max(botSpeedMs, game.mode === 'ONLINE' ? 750 : botSpeedMs);
 
     const timer = window.setTimeout(() => {
       const state = useGameStore.getState();
