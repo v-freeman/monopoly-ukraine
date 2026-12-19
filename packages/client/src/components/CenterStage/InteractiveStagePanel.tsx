@@ -1,5 +1,8 @@
 import React from 'react';
 import {
+  canMortgageProperty,
+  canSellHouse,
+  COLOR_GROUP_META,
   getCellConfig,
   getPlayerLiquidationValue,
   UKRAINE_BOARD,
@@ -10,6 +13,8 @@ import {
   Dices,
   Gavel,
   Handshake,
+  Lock,
+  MinusCircle,
   Play,
   Skull,
   Trophy,
@@ -44,6 +49,7 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
     movingToken,
     dispatch,
     selectCell,
+    openTradeModal,
   } = useGameStore();
 
   if (!game) return null;
@@ -493,102 +499,267 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
         </div>
       ) : game.phase === 'DEBT_RESOLUTION' && debt && debtor ? (
         /* 3. DEBT RESOLUTION PANEL */
-        <>
-          <div
-            className={`${containerWidthClass} bg-rose-950/50 border-2 border-rose-500/80 rounded-xl p-3 space-y-2.5 shadow-xl text-xs`}
-          >
-            <div className="flex items-center gap-1.5 text-rose-300 font-extrabold text-sm">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              Необхідно погасити борг: {debt.amount} ₴
-            </div>
-            <p className="text-slate-200 text-[11px]">
-              Причина: <strong>{debt.reason}</strong>. Оберіть свої міста нижче,
-              на дошці або у списку гравців, щоб продати будинки чи закласти
-              ділянки.
-            </p>
-            <div className="bg-slate-950/80 rounded-lg p-2 flex justify-between items-center">
-              <span>Готівка зараз:</span>
-              <span
-                className={`font-extrabold text-sm ${
-                  debtor.balance >= debt.amount
-                    ? 'text-emerald-400'
-                    : 'text-rose-400'
-                }`}
-              >
-                {debtor.balance} / {debt.amount} ₴
-              </span>
-            </div>
+        (() => {
+          const debtorCells = UKRAINE_BOARD.cells.filter(
+            (c) => game.properties[c.id]?.ownerId === debtor.id
+          );
+          const isControllableDebtor = canControlPlayer(
+            game,
+            myPlayerId,
+            debtor
+          );
+          const selectedProp = game.properties[selectedCellId];
+          const isSelectedActionable =
+            selectedProp?.ownerId === debtor.id &&
+            (!selectedProp.isMortgaged || selectedProp.houses > 0);
+          const effectiveCellId = isSelectedActionable
+            ? selectedCellId
+            : (debtorCells.find(
+                (c) =>
+                  (game.properties[c.id]?.houses ?? 0) > 0 ||
+                  !game.properties[c.id]?.isMortgaged
+              )?.id ??
+              (selectedProp?.ownerId === debtor.id
+                ? selectedCellId
+                : (debtorCells[0]?.id ?? null)));
 
-            <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
-              {UKRAINE_BOARD.cells
-                .filter((c) => game.properties[c.id]?.ownerId === debtor.id)
-                .map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => selectCell(c.id)}
-                    className={`px-2 py-1 rounded text-[11px] font-semibold border ${
-                      selectedCellId === c.id
-                        ? 'ring-1 ring-amber-300 bg-slate-700 text-white border-amber-400'
-                        : game.properties[c.id]?.isMortgaged
-                          ? 'bg-slate-900 text-slate-500 border-slate-800'
-                          : 'bg-slate-800 text-amber-200 border-amber-500/40 hover:bg-slate-700'
+          const targetCell =
+            effectiveCellId !== null
+              ? getCellConfig(UKRAINE_BOARD, effectiveCellId)
+              : null;
+          const targetProp =
+            effectiveCellId !== null
+              ? game.properties[effectiveCellId]
+              : undefined;
+          const sellCheck =
+            isControllableDebtor && targetCell
+              ? canSellHouse(game, UKRAINE_BOARD, debtor.id, targetCell.id)
+              : { ok: false };
+          const mortgageCheck =
+            isControllableDebtor && targetCell
+              ? canMortgageProperty(
+                  game,
+                  UKRAINE_BOARD,
+                  debtor.id,
+                  targetCell.id
+                )
+              : { ok: false };
+          const houseRefund = targetCell
+            ? Math.floor((targetCell.houseCost ?? 0) / 2)
+            : 0;
+
+          return (
+            <>
+              <div
+                className={`${containerWidthClass} bg-rose-950/55 border-2 border-rose-500/80 rounded-xl p-3 space-y-2.5 shadow-xl text-xs`}
+              >
+                <div className="flex items-center gap-1.5 text-rose-300 font-extrabold text-sm">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  Необхідно погасити борг: {debt.amount} ₴
+                </div>
+                <p className="text-slate-200 text-[11px]">
+                  Причина: <strong>{debt.reason}</strong>. Оберіть своє місто нижче та натисніть <strong>«Продати будинок»</strong> або <strong>«Закласти у банк»</strong>.
+                </p>
+                <div className="bg-slate-950/80 rounded-lg p-2 flex justify-between items-center">
+                  <span>Готівка зараз:</span>
+                  <span
+                    className={`font-extrabold text-sm ${
+                      debtor.balance >= debt.amount
+                        ? 'text-emerald-400'
+                        : 'text-rose-400'
                     }`}
                   >
-                    {c.shortName}
-                  </button>
-                ))}
-            </div>
+                    {debtor.balance} / {debt.amount} ₴
+                  </span>
+                </div>
 
-            {canControlPlayer(game, myPlayerId, debtor) ? (
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={debtor.balance < debt.amount}
-                  onClick={() =>
-                    dispatch({
-                      type: 'PAY_PENDING_DEBT',
-                      playerId: debtor.id,
-                    })
-                  }
-                  className="flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-30 text-slate-950 font-extrabold py-2.5 sm:py-2 rounded-lg transition"
-                >
-                  Сплатити {debt.amount} ₴
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    dispatch({
-                      type: 'DECLARE_BANKRUPTCY',
-                      playerId: debtor.id,
-                    })
-                  }
-                  title={
-                    getPlayerLiquidationValue(game, UKRAINE_BOARD, debtor.id) >=
-                    debt.amount
-                      ? 'У вас ще є активи для продажу!'
-                      : 'Активи вичерпано'
-                  }
-                  className="inline-flex items-center gap-1 bg-rose-700 hover:bg-rose-600 text-white font-bold px-3 py-2.5 sm:py-2 rounded-lg transition"
-                >
-                  <Skull className="w-3.5 h-3.5" /> Банкрут
-                </button>
-              </div>
-            ) : (
-              <div className="text-center text-rose-300 animate-pulse pt-1">
-                ⏳ {debtor.name} розпродаж активів для погашення боргу...
-              </div>
-            )}
-          </div>
+                {debtorCells.length > 0 ? (
+                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                    {debtorCells.map((c) => {
+                      const pState = game.properties[c.id];
+                      const isPicked = effectiveCellId === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => selectCell(c.id)}
+                          className={`px-2 py-1 rounded text-[11px] font-semibold border transition ${
+                            isPicked
+                              ? 'ring-2 ring-amber-300 bg-slate-700 text-white border-amber-400'
+                              : pState?.isMortgaged
+                                ? 'bg-slate-900/80 text-slate-500 border-slate-800 line-through'
+                                : 'bg-slate-800 text-amber-200 border-amber-500/40 hover:bg-slate-700'
+                          }`}
+                        >
+                          {c.shortName}
+                          {pState && pState.houses > 0 && (
+                            <span className="ml-1 text-emerald-300">
+                              {pState.houses === 5 ? '🏨' : `•${pState.houses}`}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-slate-400 italic">
+                    У вас немає ділянок для продажу чи застави.
+                  </div>
+                )}
 
-          {fullWidth && (
-            <PropertyCardView
-              game={game}
-              cellId={selectedCellId}
-              fullWidth={true}
-            />
-          )}
-        </>
+                {/* Direct Inline Sell House / Mortgage Action Box */}
+                {isControllableDebtor && targetCell && targetProp && (
+                  <div className="bg-slate-950/85 border border-slate-700/90 rounded-xl p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {targetCell.group && (
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0"
+                            style={{
+                              backgroundColor:
+                                COLOR_GROUP_META[targetCell.group].hex,
+                            }}
+                          />
+                        )}
+                        <span className="font-extrabold text-white truncate">
+                          {targetCell.name}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                        {targetProp.isMortgaged
+                          ? 'Під заставою'
+                          : targetProp.houses === 5
+                            ? '🏨 Готель'
+                            : targetProp.houses > 0
+                              ? `🏠 Будинків: ${targetProp.houses}`
+                              : `Застава: +${targetCell.mortgageValue} ₴`}
+                      </span>
+                    </div>
+
+                    {targetProp.isMortgaged ? (
+                      <div className="text-[11px] text-slate-400">
+                        🔒 Ця ділянка вже закладена — оберіть іншу зі списку вище.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {targetCell.type === 'STREET' &&
+                          targetProp.houses > 0 && (
+                            <button
+                              type="button"
+                              disabled={!sellCheck.ok}
+                              onClick={() =>
+                                dispatch({
+                                  type: 'SELL_HOUSE',
+                                  playerId: debtor.id,
+                                  cellId: targetCell.id,
+                                })
+                              }
+                              className="w-full inline-flex items-center justify-center gap-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-35 text-slate-950 font-extrabold text-xs py-2 px-3 rounded-lg transition"
+                            >
+                              <MinusCircle className="w-3.5 h-3.5 shrink-0" />
+                              Продати{' '}
+                              {targetProp.houses === 5 ? 'готель' : 'будинок'} (+
+                              {houseRefund} ₴)
+                            </button>
+                          )}
+
+                        {!sellCheck.ok &&
+                          targetProp.houses > 0 &&
+                          sellCheck.reason && (
+                            <div className="text-[10px] text-amber-300/90 text-center">
+                              {sellCheck.reason}
+                            </div>
+                          )}
+
+                        <button
+                          type="button"
+                          disabled={!mortgageCheck.ok}
+                          onClick={() =>
+                            dispatch({
+                              type: 'MORTGAGE_PROPERTY',
+                              playerId: debtor.id,
+                              cellId: targetCell.id,
+                            })
+                          }
+                          className="w-full inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 disabled:opacity-30 text-slate-950 font-extrabold text-xs py-2 px-3 rounded-lg transition"
+                        >
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          Закласти «{targetCell.shortName}» у банк (+
+                          {targetCell.mortgageValue} ₴)
+                        </button>
+
+                        {!mortgageCheck.ok && mortgageCheck.reason && (
+                          <div className="text-[10px] text-amber-200/80 text-center">
+                            {mortgageCheck.reason}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {isControllableDebtor ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={debtor.balance < debt.amount}
+                      onClick={() =>
+                        dispatch({
+                          type: 'PAY_PENDING_DEBT',
+                          playerId: debtor.id,
+                        })
+                      }
+                      className="flex-1 min-w-[130px] bg-emerald-500 hover:bg-emerald-400 disabled:opacity-30 text-slate-950 font-extrabold py-2.5 sm:py-2 px-3 rounded-lg transition"
+                    >
+                      Сплатити {debt.amount} ₴
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openTradeModal()}
+                      title="Запропонувати терміновий обмін іншому гравцю"
+                      className="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold px-2.5 py-2.5 sm:py-2 rounded-lg transition"
+                    >
+                      <Handshake className="w-3.5 h-3.5" /> Обмін
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        dispatch({
+                          type: 'DECLARE_BANKRUPTCY',
+                          playerId: debtor.id,
+                        })
+                      }
+                      title={
+                        getPlayerLiquidationValue(
+                          game,
+                          UKRAINE_BOARD,
+                          debtor.id
+                        ) >= debt.amount
+                          ? 'У вас ще є активи для продажу!'
+                          : 'Активи вичерпано'
+                      }
+                      className="inline-flex items-center gap-1 bg-rose-700 hover:bg-rose-600 text-white font-bold px-3 py-2.5 sm:py-2 rounded-lg transition"
+                    >
+                      <Skull className="w-3.5 h-3.5" /> Банкрут
+                    </button>
+                  </div>
+                ) : (
+                  <div className="text-center text-rose-300 animate-pulse pt-1">
+                    ⏳ {debtor.name} розпродає активи для погашення боргу...
+                  </div>
+                )}
+              </div>
+
+              {fullWidth && effectiveCellId !== null && (
+                <PropertyCardView
+                  game={game}
+                  cellId={effectiveCellId}
+                  fullWidth={true}
+                />
+              )}
+            </>
+          );
+        })()
       ) : (
         /* 4. DEFAULT INSPECTED OR ACTIVE PROPERTY CARD */
         <PropertyCardView
