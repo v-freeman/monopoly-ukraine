@@ -520,6 +520,230 @@ const FigurineOnPedestal: React.FC<{
         </g>
       );
 
+    case 'rook':
+      return (
+        <g>
+          {showShadowOnPedestal && (
+            <ellipse
+              cx="34"
+              cy="43.5"
+              rx="17.5"
+              ry="4.2"
+              fill="rgba(0,0,0,0.5)"
+            />
+          )}
+          {/* Flared Stepped Rook Base Plinth */}
+          <path
+            d="M 18.5 41.2 C 18.5 38.2, 21.5 36.6, 23.8 36 L 44.2 36 C 46.5 36.6, 49.5 38.2, 49.5 41.2 C 44.5 43.6, 23.5 43.6, 18.5 41.2 Z"
+            fill={`url(#pedestal-side-${uid})`}
+            stroke="#0f172a"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          {/* Lower Collar Ring */}
+          <path
+            d="M 22.5 35.8 C 22.5 34.2, 24 33.5, 25.5 33.5 L 42.5 33.5 C 44 33.5, 45.5 34.2, 45.5 35.8 C 41.5 37.2, 26.5 37.2, 22.5 35.8 Z"
+            fill={lightColor}
+            stroke="#0f172a"
+            strokeWidth="1.05"
+          />
+          {/* Tapered Cylindrical Castle Tower Shaft */}
+          <path
+            d="M 24.5 34.2 L 26.2 19.2 L 41.8 19.2 L 43.5 34.2 C 39.5 35.6, 28.5 35.6, 24.5 34.2 Z"
+            fill={`url(#pedestal-side-${uid})`}
+            stroke="#0f172a"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          {/* Subtle Stone Masonry Course Lines */}
+          <path
+            d="M 25.6 25.2 C 30 26.2, 38 26.2, 42.4 25.2"
+            fill="none"
+            stroke={deepColor}
+            strokeWidth="0.75"
+            opacity="0.55"
+          />
+          <path
+            d="M 25 29.8 C 30 30.8, 38 30.8, 43 29.8"
+            fill="none"
+            stroke={deepColor}
+            strokeWidth="0.75"
+            opacity="0.55"
+          />
+          {/* Arched Medieval Fortress Embrasure / Window */}
+          <path
+            d="M 31.8 30.8 L 31.8 25.4 C 31.8 23, 36.2 23, 36.2 25.4 L 36.2 30.8 Z"
+            fill="#0f172a"
+            stroke={lightColor}
+            strokeWidth="0.8"
+          />
+          {/* Upper Neck Molding under Battlements */}
+          <path
+            d="M 23.2 19.6 L 44.8 19.6 L 43.2 21.6 C 39.2 22.6, 28.8 22.6, 24.8 21.6 Z"
+            fill={darkColor}
+            stroke="#0f172a"
+            strokeWidth="1"
+          />
+          {/* Recessed Top Turret Roof Perspective */}
+          <ellipse
+            cx="34"
+            cy="12.2"
+            rx="11.2"
+            ry="2.6"
+            fill={deepColor}
+            stroke="#0f172a"
+            strokeWidth="1"
+          />
+          {/* Crenellated 3-Merlon Battlement Crown */}
+          <path
+            d="M 21.5 19.6 L 21.5 10.2 L 26.8 10.2 L 26.8 13.8 L 31.2 13.8 L 31.2 10.2 L 36.8 10.2 L 36.8 13.8 L 41.2 13.8 L 41.2 10.2 L 46.5 10.2 L 46.5 19.6 C 41.5 21.3, 26.5 21.3, 21.5 19.6 Z"
+            fill={`url(#pedestal-side-${uid})`}
+            stroke="#0f172a"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          {/* Top Highlight Caps on the 3 Merlons */}
+          <line
+            x1="22.3"
+            y1="11.1"
+            x2="26"
+            y2="11.1"
+            stroke={lightColor}
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+          <line
+            x1="32"
+            y1="11.1"
+            x2="36"
+            y2="11.1"
+            stroke={lightColor}
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+          <line
+            x1="42"
+            y1="11.1"
+            x2="45.7"
+            y2="11.1"
+            stroke={lightColor}
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+        </g>
+      );
+
+    case 'coin':
+      return (
+        <g>
+          {showShadowOnPedestal && (
+            <ellipse
+              cx="34"
+              cy="43.6"
+              rx="17"
+              ry="4.1"
+              fill="rgba(0,0,0,0.52)"
+            />
+          )}
+          {/* Metallic Display Stand Cradle on Pedestal */}
+          <path
+            d="M 24.5 42 L 27 38.4 L 41 38.4 L 43.5 42 C 39 43.5, 29 43.5, 24.5 42 Z"
+            fill={`url(#metal-${uid})`}
+            stroke="#0f172a"
+            strokeWidth="1.05"
+            strokeLinejoin="round"
+          />
+          {/* 3D Extruded Milled Coin Thickness (Right Edge) */}
+          <ellipse
+            cx="35.8"
+            cy="24.8"
+            rx="15.2"
+            ry="15.8"
+            fill="#92400E"
+            stroke="#0f172a"
+            strokeWidth="1.2"
+          />
+          {/* Milled Coin Reeding Ridges along Extruded Edge */}
+          {[15, 18.5, 22, 25.5, 29, 32.5, 35.5].map((ry) => (
+            <line
+              key={ry}
+              x1="45.5"
+              y1={ry}
+              x2="50.2"
+              y2={ry}
+              stroke="#FDE68A"
+              strokeWidth="0.85"
+              opacity="0.7"
+            />
+          ))}
+          {/* Main Golden Outer Coin Rim */}
+          <ellipse
+            cx="32.6"
+            cy="24.8"
+            rx="15.2"
+            ry="15.8"
+            fill={`url(#gold-${uid})`}
+            stroke="#0f172a"
+            strokeWidth="1.2"
+          />
+          {/* Inner Recessed Player-Colored Enamel Medallion */}
+          <ellipse
+            cx="32.6"
+            cy="24.8"
+            rx="11.6"
+            ry="12.1"
+            fill={`url(#pedestal-top-${uid})`}
+            stroke="#78350f"
+            strokeWidth="1.1"
+          />
+          {/* Glossy Specular Highlight Arc on Medallion */}
+          <path
+            d="M 23.6 21 C 24.8 15.8, 29.5 13.8, 35.5 14.5"
+            fill="none"
+            stroke="rgba(255,255,255,0.45)"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+          {/* Embossed Dollar Sign ($) — High-Contrast Shadow Outline + Golden Relief */}
+          <g transform="translate(32.6, 24.8)">
+            <line
+              x1="0"
+              y1="-8.8"
+              x2="0"
+              y2="8.8"
+              stroke="#0f172a"
+              strokeWidth="3.8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 4.2 -4.4 C 4.2 -7, -4.3 -7, -4.3 -3.6 C -4.3 -0.3, 4.5 -0.2, 4.5 3.6 C 4.5 7, -4.4 7, -4.4 4.3"
+              fill="none"
+              stroke="#0f172a"
+              strokeWidth="4.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <line
+              x1="0"
+              y1="-8.8"
+              x2="0"
+              y2="8.8"
+              stroke="#FEF08A"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 4.2 -4.4 C 4.2 -7, -4.3 -7, -4.3 -3.6 C -4.3 -0.3, 4.5 -0.2, 4.5 3.6 C 4.5 7, -4.4 7, -4.4 4.3"
+              fill="none"
+              stroke={`url(#gold-${uid})`}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        </g>
+      );
+
     case 'cosack':
     default:
       return (
@@ -596,12 +820,25 @@ export const PlayerToken3D: React.FC<PlayerToken3DProps> = ({
   const rawId = useId();
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
 
-  const lightColor = mixHex(color, '#ffffff', 0.34);
+  const [cr, cg, cb] = parseHex(color);
+  const isLightColor = cr * 0.299 + cg * 0.587 + cb * 0.114 > 200;
+
+  const lightColor = isLightColor
+    ? '#FFFFFF'
+    : mixHex(color, '#ffffff', 0.34);
   const midColor = color;
-  const darkColor = mixHex(color, '#06152d', 0.36);
-  const deepColor = mixHex(color, '#030b1a', 0.56);
-  const skirtTint = mixHex(color, '#ffffff', 0.68);
-  const glassTint = mixHex(color, '#daf0ff', 0.78);
+  const darkColor = isLightColor
+    ? '#94A3B8'
+    : mixHex(color, '#06152d', 0.36);
+  const deepColor = isLightColor
+    ? '#475569'
+    : mixHex(color, '#030b1a', 0.56);
+  const skirtTint = isLightColor
+    ? '#CBD5E1'
+    : mixHex(color, '#ffffff', 0.68);
+  const glassTint = isLightColor
+    ? '#38BDF8'
+    : mixHex(color, '#daf0ff', 0.78);
 
   const sharedDefs = (
     <defs>

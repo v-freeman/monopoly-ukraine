@@ -22,9 +22,19 @@ const DEFAULT_COLORS = [
   '#F59E0B',
   '#A855F7',
   '#EC4899',
+  '#F8FAFC',
 ];
 
-const DEFAULT_AVATARS = ['car', 'plane', 'ship', 'crown', 'rocket', 'cosack'];
+const DEFAULT_AVATARS = [
+  'car',
+  'plane',
+  'ship',
+  'crown',
+  'rocket',
+  'cosack',
+  'rook',
+  'coin',
+];
 
 const BOT_NAMES = [
   'Бот Богдан',

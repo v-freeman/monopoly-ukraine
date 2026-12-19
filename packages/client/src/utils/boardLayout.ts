@@ -35,6 +35,8 @@ export const AVATAR_OPTIONS: { id: string; emoji: string; label: string }[] = [
   { id: 'crown', emoji: '👑', label: 'Корона' },
   { id: 'rocket', emoji: '🚀', label: 'Ракета' },
   { id: 'cosack', emoji: '🦅', label: 'Сокіл' },
+  { id: 'rook', emoji: '🏰', label: 'Тура' },
+  { id: 'coin', emoji: '🪙', label: 'Монета $' },
 ];
 
 export const PLAYER_COLORS = [
@@ -44,8 +46,27 @@ export const PLAYER_COLORS = [
   '#F59E0B', // Amber
   '#A855F7', // Purple
   '#EC4899', // Pink
+  '#F8FAFC', // White
 ];
 
 export function getAvatarEmoji(avatarId: string): string {
   return AVATAR_OPTIONS.find((a) => a.id === avatarId)?.emoji ?? '🎲';
+}
+
+export function getContrastTextColor(hex: string): string {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) return '#ffffff';
+  const r = (num >> 16) & 0xff;
+  const g = (num >> 8) & 0xff;
+  const b = num & 0xff;
+  const luminance = r * 0.299 + g * 0.587 + b * 0.114;
+  return luminance > 185 ? '#0f172a' : '#ffffff';
 }

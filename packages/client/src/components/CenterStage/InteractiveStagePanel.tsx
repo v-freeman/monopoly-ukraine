@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
+import { getContrastTextColor } from '../../utils/boardLayout';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 import { PropertyCardView } from './PropertyCardView';
 
@@ -328,8 +329,11 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
             <div className="text-xs text-center font-semibold text-slate-200">
               Слово за:{' '}
               <span
-                className="px-2 py-0.5 rounded text-white font-bold"
-                style={{ backgroundColor: activeBidder.color }}
+                className="px-2 py-0.5 rounded font-bold"
+                style={{
+                  backgroundColor: activeBidder.color,
+                  color: getContrastTextColor(activeBidder.color),
+                }}
               >
                 {activeBidder.name} ({activeBidder.balance} ₴)
               </span>

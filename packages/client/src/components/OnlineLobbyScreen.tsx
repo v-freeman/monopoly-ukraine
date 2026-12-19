@@ -252,10 +252,10 @@ export const OnlineLobbyScreen: React.FC = () => {
                                         color: c,
                                       })
                                 }
-                                className={`w-4 h-4 rounded-full transition-transform ${
+                                className={`w-4 h-4 rounded-full border border-slate-950/60 transition-transform ${
                                   seat.color === c
-                                    ? 'ring-2 ring-white scale-110'
-                                    : 'opacity-40 hover:opacity-80'
+                                    ? 'ring-2 ring-amber-300 scale-110'
+                                    : 'opacity-50 hover:opacity-90'
                                 }`}
                                 style={{ backgroundColor: c }}
                               />

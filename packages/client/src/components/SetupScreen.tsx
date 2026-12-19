@@ -320,10 +320,10 @@ export const SetupScreen: React.FC = () => {
                             key={c}
                             type="button"
                             onClick={() => updatePlayer(idx, { color: c })}
-                            className={`w-5 h-5 rounded-full transition-transform ${
+                            className={`w-5 h-5 rounded-full border border-slate-950/60 transition-transform ${
                               p.color === c
-                                ? 'ring-2 ring-white scale-110'
-                                : 'opacity-45 hover:opacity-80'
+                                ? 'ring-2 ring-amber-300 scale-110'
+                                : 'opacity-55 hover:opacity-90'
                             }`}
                             style={{ backgroundColor: c }}
                           />
@@ -582,10 +582,10 @@ export const SetupScreen: React.FC = () => {
                         key={c}
                         type="button"
                         onClick={() => setMyOnlineColor(c)}
-                        className={`w-5 h-5 rounded-full transition-transform ${
+                        className={`w-5 h-5 rounded-full border border-slate-950/60 transition-transform ${
                           myOnlineColor === c
-                            ? 'ring-2 ring-white scale-110'
-                            : 'opacity-45 hover:opacity-80'
+                            ? 'ring-2 ring-amber-300 scale-110'
+                            : 'opacity-55 hover:opacity-90'
                         }`}
                         style={{ backgroundColor: c }}
                       />

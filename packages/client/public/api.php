@@ -262,8 +262,8 @@ function with_room_lock($dir, $roomCode, $createIfMissing, $callback) {
 $storageDir = get_storage_dir();
 prune_old_rooms($storageDir);
 
-$DEFAULT_COLORS = array('#EF4444', '#3B82F6', '#10B981', '#F59E0B', '#A855F7', '#EC4899');
-$DEFAULT_AVATARS = array('car', 'plane', 'ship', 'crown', 'rocket', 'cosack');
+$DEFAULT_COLORS = array('#EF4444', '#3B82F6', '#10B981', '#F59E0B', '#A855F7', '#EC4899', '#F8FAFC');
+$DEFAULT_AVATARS = array('car', 'plane', 'ship', 'crown', 'rocket', 'cosack', 'rook', 'coin');
 $BOT_NAMES = array('Бот Богдан', 'Бот Софія', 'Бот Тарас', 'Бот Леся', 'Бот Остап');
 
 $sessionToken = isset($input['sessionToken']) ? trim((string)$input['sessionToken']) : '';
