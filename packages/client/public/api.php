@@ -310,6 +310,7 @@ switch ($op) {
                     'freeParkingJackpot' => false,
                     'houseBuildMode' => 'ANYWHERE',
                     'houseBuildLimit' => 'ONE_PER_CELL',
+                    'jailRentRule' => 'COLLECT',
                 ),
                 'seats' => array(
                     array(

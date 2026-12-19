@@ -3,6 +3,7 @@ import {
   BotPersonality,
   HouseBuildLimit,
   HouseBuildMode,
+  JailRentRule,
 } from '@monopoly/shared';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -506,6 +507,47 @@ export const OnlineLobbyScreen: React.FC = () => {
                           disabled={!isHost}
                           onClick={() =>
                             updateOnlineSettings({ houseBuildLimit: opt.id })
+                          }
+                          className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold transition disabled:cursor-default ${
+                            active
+                              ? 'bg-amber-400/15 border-amber-400 text-amber-200'
+                              : 'bg-slate-950/60 border-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2 bg-slate-900/80 px-2.5 py-2 rounded-lg border border-slate-800 space-y-1.5">
+                  <div className="font-semibold text-slate-300">
+                    ⛓️ Оренда у В’язниці:
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        {
+                          id: 'COLLECT',
+                          label: 'Класичне (повна оренда)',
+                        },
+                        {
+                          id: 'FREEZE',
+                          label: 'Замороження оренди (0 ₴)',
+                        },
+                      ] as { id: JailRentRule; label: string }[]
+                    ).map((opt) => {
+                      const active =
+                        (onlineLobby.settings.jailRentRule ?? 'COLLECT') ===
+                        opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!isHost}
+                          onClick={() =>
+                            updateOnlineSettings({ jailRentRule: opt.id })
                           }
                           className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold transition disabled:cursor-default ${
                             active

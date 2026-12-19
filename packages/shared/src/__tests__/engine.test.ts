@@ -376,4 +376,55 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
 
     expect(state.turnNumber).toBeGreaterThan(15);
   });
+
+  it('respects jailRentRule setting (COLLECT vs FREEZE when owner is in Jail)', () => {
+    // 1. COLLECT (classic): owner in Jail still collects full rent
+    let collectState = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { jailRentRule: 'COLLECT' },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    collectState.properties[3].ownerId = 'p-2'; // Чернівці (base rent 4 ₴)
+    collectState.players[1].inJail = true;
+    collectState.players[1].position = 10;
+
+    expect(calculateRent(collectState, UKRAINE_BOARD, 3, 3)).toBe(4);
+    collectState = applyGameAction(collectState, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [1, 2],
+    });
+    expect(collectState.players[0].balance).toBe(1496);
+    expect(collectState.players[1].balance).toBe(1504);
+
+    // 2. FREEZE: owner in Jail collects 0 ₴ until released
+    let freezeState = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { jailRentRule: 'FREEZE' },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    freezeState.properties[3].ownerId = 'p-2'; // Чернівці
+    freezeState.players[1].inJail = true;
+    freezeState.players[1].position = 10;
+
+    expect(calculateRent(freezeState, UKRAINE_BOARD, 3, 3)).toBe(0);
+    freezeState = applyGameAction(freezeState, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [1, 2],
+    });
+    expect(freezeState.players[0].balance).toBe(1500);
+    expect(freezeState.players[1].balance).toBe(1500);
+    expect(freezeState.phase).toBe('MANAGEMENT');
+
+    // Once p-2 is out of Jail, rent is collected normally again
+    freezeState.players[1].inJail = false;
+    expect(calculateRent(freezeState, UKRAINE_BOARD, 3, 3)).toBe(4);
+  });
 });

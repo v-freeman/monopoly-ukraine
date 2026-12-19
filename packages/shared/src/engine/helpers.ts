@@ -52,6 +52,13 @@ export function calculateRent(
   }
 
   const ownerId = prop.ownerId;
+  const owner = state.players.find((p) => p.id === ownerId);
+  if (
+    (state.settings.jailRentRule ?? 'COLLECT') === 'FREEZE' &&
+    owner?.inJail
+  ) {
+    return 0;
+  }
 
   if (cell.type === 'STREET' && cell.rent && cell.group) {
     if (prop.houses > 0) {

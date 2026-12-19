@@ -5,6 +5,7 @@ import {
   GameSettings,
   HouseBuildLimit,
   HouseBuildMode,
+  JailRentRule,
   PlayerSetupInput,
 } from '@monopoly/shared';
 import {
@@ -153,7 +154,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-block text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                Українське видання • Онлайн + PWA • v1.3.5
+                Українське видання • Онлайн + PWA • v1.4
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Монополія: Міста України
@@ -563,6 +564,55 @@ export const SetupScreen: React.FC = () => {
                               setSettings({
                                 ...settings,
                                 houseBuildLimit: opt.id,
+                              })
+                            }
+                            className={`text-left px-3 py-2 rounded-lg border transition ${
+                              active
+                                ? 'bg-amber-400/15 border-amber-400 text-amber-200 shadow-sm'
+                                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            <div className="text-xs font-extrabold">
+                              {opt.label}
+                            </div>
+                            <div className="text-[10px] opacity-80">
+                              {opt.sub}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2 bg-slate-900/70 px-3 py-2.5 rounded-lg border border-slate-800 space-y-2">
+                    <div className="text-xs sm:text-sm font-semibold text-slate-200">
+                      ⛓️ Оренда, коли власник у В’язниці:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(
+                        [
+                          {
+                            id: 'COLLECT',
+                            label: 'Класичне правило',
+                            sub: 'Повна оренда сплачується як завжди',
+                          },
+                          {
+                            id: 'FREEZE',
+                            label: 'Замороження оренди',
+                            sub: 'Поки власник у в’язниці — оренда 0 ₴',
+                          },
+                        ] as { id: JailRentRule; label: string; sub: string }[]
+                      ).map((opt) => {
+                        const active =
+                          (settings.jailRentRule ?? 'COLLECT') === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setSettings({
+                                ...settings,
+                                jailRentRule: opt.id,
                               })
                             }
                             className={`text-left px-3 py-2 rounded-lg border transition ${

@@ -3,6 +3,7 @@ dist/
 .vite/
 .tools/
 rooms_data/
+1/
 *.zip
 *.local
 .DS_Store

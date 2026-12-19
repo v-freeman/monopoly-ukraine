@@ -30,6 +30,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   freeParkingJackpot: false,
   houseBuildMode: 'ANYWHERE',
   houseBuildLimit: 'ONE_PER_CELL',
+  jailRentRule: 'COLLECT',
 };
 
 function shuffle<T>(arr: T[]): T[] {
@@ -521,17 +522,30 @@ function resolveLanding(
         );
         state.phase = 'MANAGEMENT';
       } else {
-        const diceSum = state.lastDice
-          ? state.lastDice[0] + state.lastDice[1]
-          : 7;
-        const rent = calculateRent(state, board, cell.id, diceSum);
-        chargePlayerOrCreateDebt(
-          state,
-          player.id,
-          prop.ownerId,
-          rent,
-          `оренда «${cell.name}»`
-        );
+        const owner = getPlayerById(state, prop.ownerId);
+        if (
+          (state.settings.jailRentRule ?? 'COLLECT') === 'FREEZE' &&
+          owner?.inJail
+        ) {
+          addLog(
+            state,
+            `⛓️ ${player.name} зупиняється на «${cell.name}», але власник ${owner.name} у В'язниці — оренда заморожена (0 ₴).`,
+            'info'
+          );
+          state.phase = 'MANAGEMENT';
+        } else {
+          const diceSum = state.lastDice
+            ? state.lastDice[0] + state.lastDice[1]
+            : 7;
+          const rent = calculateRent(state, board, cell.id, diceSum);
+          chargePlayerOrCreateDebt(
+            state,
+            player.id,
+            prop.ownerId,
+            rent,
+            `оренда «${cell.name}»`
+          );
+        }
       }
       break;
     }

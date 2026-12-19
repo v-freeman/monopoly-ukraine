@@ -72,6 +72,8 @@ export type HouseBuildMode = 'ANYWHERE' | 'ON_LANDING';
 
 export type HouseBuildLimit = 'ONE_PER_CELL' | 'ONE_PER_TURN' | 'UNLIMITED';
 
+export type JailRentRule = 'COLLECT' | 'FREEZE';
+
 export interface GameSettings {
   startingCash: number;
   salary: number;
@@ -80,6 +82,7 @@ export interface GameSettings {
   freeParkingJackpot: boolean;
   houseBuildMode: HouseBuildMode;
   houseBuildLimit: HouseBuildLimit;
+  jailRentRule: JailRentRule;
 }
 
 export type BotPersonality = 'balanced' | 'aggressive' | 'cautious';
