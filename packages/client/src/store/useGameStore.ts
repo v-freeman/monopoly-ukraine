@@ -17,6 +17,11 @@ import {
   getSocket,
   TypedSocket,
 } from '../adapters/socketClient';
+import {
+  detectOnlineTransport,
+  OnlineTransportMode,
+  phpApiCall,
+} from '../adapters/phpClient';
 
 const STORAGE_KEY = 'monopoly_ukraine_saved_game_v1';
 const ONLINE_ROOM_KEY = 'monopoly_ukraine_online_room_v1';
@@ -100,12 +105,10 @@ function buildMovementPath(prev: GameState, next: GameState): number[] {
   const diceSum = d1 + d2;
   const startPos = prevPlayer.position;
 
-  // Stayed inside Jail (failed roll)
   if (prevPlayer.inJail && nextPlayer.inJail) {
     return [];
   }
 
-  // 3rd failed Jail attempt without 50 ₴ cash (position stayed 10, debt created)
   if (
     prevPlayer.inJail &&
     nextPlayer.position === startPos &&
@@ -114,7 +117,6 @@ function buildMovementPath(prev: GameState, next: GameState): number[] {
     return [];
   }
 
-  // 3rd consecutive double outside Jail -> sent straight to Jail (10)
   if (
     !prevPlayer.inJail &&
     d1 === d2 &&
@@ -124,14 +126,12 @@ function buildMovementPath(prev: GameState, next: GameState): number[] {
     return startPos === 10 ? [] : [startPos, 10];
   }
 
-  // Step-by-step clockwise walk for `diceSum` cells
   const path: number[] = [startPos];
   for (let s = 1; s <= diceSum; s++) {
     path.push((startPos + s) % 40);
   }
   const landedPos = (startPos + diceSum) % 40;
 
-  // Secondary movement after landing (Go To Jail cell, or Chance/Chest card)
   if (nextPlayer.inJail && nextPlayer.position === 10) {
     if (landedPos !== 10) {
       path.push(landedPos, 10);
@@ -161,6 +161,14 @@ function buildMovementPath(prev: GameState, next: GameState): number[] {
   return path.length >= 2 ? path : [];
 }
 
+interface PhpRoomSyncData {
+  lobby: RoomLobbyState;
+  myPlayerId: string;
+  gameState: GameState | null;
+  version: number;
+  botDriverId?: string;
+}
+
 interface GameStore {
   game: GameState | null;
   hasSavedGame: boolean;
@@ -172,7 +180,10 @@ interface GameStore {
   soundEnabled: boolean;
   botSpeedMs: number;
 
-  // Online Multiplayer State
+  // Online Multiplayer State (Socket.io or PHP Hosting)
+  onlineTransport: OnlineTransportMode | null;
+  phpRoomVersion: number;
+  phpBotDriverId: string | null;
   onlineLobby: RoomLobbyState | null;
   myPlayerId: string | null;
   savedOnlineRoomCode: string | null;
@@ -220,6 +231,7 @@ interface GameStore {
   updateOnlineSettings: (settings: Partial<GameSettings>) => void;
   startOnlineGame: () => void;
   toggleHostBotTakeover: (targetPlayerId: string) => void;
+  pollPhpRoomOnce: () => Promise<void>;
   clearOnlineError: () => void;
 
   dispatch: (action: GameAction) => void;
@@ -240,9 +252,9 @@ export const useGameStore = create<GameStore>((set, get) => {
   function applyStateTransition(
     prev: GameState | null,
     next: GameState,
-    actionType?: GameAction['type']
+    actionType?: string | null
   ): void {
-    let nextMovingToken: TokenMovement | null = null;
+    let nextMovingToken: TokenMovement | null = get().movingToken;
     let nextSelectedCell = get().selectedCellId;
 
     if (prev && actionType === 'ROLL_DICE') {
@@ -276,6 +288,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         };
         nextSelectedCell = path[0];
       } else {
+        nextMovingToken = null;
         if (next.phase === 'DEBT_RESOLUTION') {
           soundFX.playAlert();
         }
@@ -302,6 +315,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (next.activeAuction) {
         nextSelectedCell = next.activeAuction.cellId;
       } else if (!prev) {
+        nextMovingToken = null;
         nextSelectedCell = next.players[next.turnIndex]?.position ?? 0;
       }
     }
@@ -344,6 +358,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
 
       socket.on('connect', () => {
+        if (get().onlineTransport !== 'socket') return;
         const activeCode =
           get().onlineLobby?.roomCode ||
           (get().game?.mode === 'ONLINE' ? get().game?.roomId : null);
@@ -371,10 +386,11 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
 
       socket.on('connect_error', () => {
+        if (get().onlineTransport !== 'socket') return;
         set({
           isConnectingOnline: false,
           onlineError:
-            'Не вдалося з’єднатися з онлайн-сервером. Переконайтеся, що сервер запущено (./start.sh).',
+            'Не вдалося з’єднатися з онлайн-сервером. Переконайтеся, що сервер запущено.',
         });
       });
     }
@@ -392,6 +408,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     soundEnabled: true,
     botSpeedMs: 650,
 
+    onlineTransport: null,
+    phpRoomVersion: 0,
+    phpBotDriverId: null,
     onlineLobby: null,
     myPlayerId: null,
     savedOnlineRoomCode: loadSavedOnlineRoom(),
@@ -485,10 +504,49 @@ export const useGameStore = create<GameStore>((set, get) => {
       return JSON.stringify(game, null, 2);
     },
 
-    // --- ONLINE MULTIPLAYER METHODS ---
-    createOnlineRoom: (profile) => {
-      const socket = ensureSocketBound();
+    // --- ONLINE MULTIPLAYER METHODS (Dual PHP / Socket.io) ---
+    createOnlineRoom: async (profile) => {
       set({ isConnectingOnline: true, onlineError: null });
+      const transport = await detectOnlineTransport();
+      set({ onlineTransport: transport });
+
+      if (transport === 'php') {
+        try {
+          const res = await phpApiCall<
+            | { ok: true; data: PhpRoomSyncData }
+            | { ok: false; error: string }
+          >('create_room', {
+            sessionToken: getOrCreateSessionToken(),
+            name: profile.name,
+            color: profile.color,
+            avatar: profile.avatar,
+          });
+          set({ isConnectingOnline: false });
+          if (res.ok) {
+            persistOnlineRoom(res.data.lobby.roomCode);
+            set({
+              onlineLobby: res.data.lobby,
+              myPlayerId: res.data.myPlayerId,
+              phpRoomVersion: res.data.version,
+              phpBotDriverId: res.data.botDriverId ?? res.data.myPlayerId,
+              savedOnlineRoomCode: res.data.lobby.roomCode,
+              game: null,
+              onlineError: null,
+            });
+          } else {
+            set({ onlineError: res.error });
+          }
+        } catch (err) {
+          set({
+            isConnectingOnline: false,
+            onlineError:
+              err instanceof Error ? err.message : 'Помилка створення кімнати',
+          });
+        }
+        return;
+      }
+
+      const socket = ensureSocketBound();
       socket.emit(
         'create_room',
         {
@@ -515,14 +573,59 @@ export const useGameStore = create<GameStore>((set, get) => {
       );
     },
 
-    joinOnlineRoom: (roomCode, profile) => {
+    joinOnlineRoom: async (roomCode, profile) => {
       const clean = roomCode.trim();
       if (!clean) {
         set({ onlineError: 'Введіть 4-значний код кімнати' });
         return;
       }
-      const socket = ensureSocketBound();
       set({ isConnectingOnline: true, onlineError: null });
+      const transport = await detectOnlineTransport();
+      set({ onlineTransport: transport });
+
+      if (transport === 'php') {
+        try {
+          const res = await phpApiCall<
+            | { ok: true; data: PhpRoomSyncData }
+            | { ok: false; error: string }
+          >('join_room', {
+            roomCode: clean,
+            sessionToken: getOrCreateSessionToken(),
+            name: profile.name,
+            color: profile.color,
+            avatar: profile.avatar,
+          });
+          set({ isConnectingOnline: false });
+          if (res.ok) {
+            persistOnlineRoom(res.data.lobby.roomCode);
+            if (window.location.search.includes('room=')) {
+              window.history.replaceState({}, '', window.location.pathname);
+            }
+            set({
+              onlineLobby: res.data.lobby,
+              myPlayerId: res.data.myPlayerId,
+              phpRoomVersion: res.data.version,
+              phpBotDriverId: res.data.botDriverId ?? null,
+              savedOnlineRoomCode: res.data.lobby.roomCode,
+              onlineError: null,
+            });
+            if (res.data.gameState) {
+              applyStateTransition(null, res.data.gameState);
+            }
+          } else {
+            set({ onlineError: res.error });
+          }
+        } catch (err) {
+          set({
+            isConnectingOnline: false,
+            onlineError:
+              err instanceof Error ? err.message : 'Помилка підключення',
+          });
+        }
+        return;
+      }
+
+      const socket = ensureSocketBound();
       socket.emit(
         'join_room',
         {
@@ -536,7 +639,6 @@ export const useGameStore = create<GameStore>((set, get) => {
           set({ isConnectingOnline: false });
           if (res.ok) {
             persistOnlineRoom(res.data.lobby.roomCode);
-            // Clear ?room= URL param cleanly without reloading
             if (window.location.search.includes('room=')) {
               window.history.replaceState({}, '', window.location.pathname);
             }
@@ -556,11 +658,51 @@ export const useGameStore = create<GameStore>((set, get) => {
       );
     },
 
-    reconnectOnlineRoom: (explicitCode) => {
+    reconnectOnlineRoom: async (explicitCode) => {
       const code = explicitCode || get().savedOnlineRoomCode;
       if (!code) return;
-      const socket = ensureSocketBound();
       set({ isConnectingOnline: true, onlineError: null });
+      const transport = await detectOnlineTransport();
+      set({ onlineTransport: transport });
+
+      if (transport === 'php') {
+        try {
+          const res = await phpApiCall<
+            | { ok: true; data: PhpRoomSyncData }
+            | { ok: false; error: string }
+          >('reconnect_room', {
+            roomCode: code,
+            sessionToken: getOrCreateSessionToken(),
+          });
+          set({ isConnectingOnline: false });
+          if (res.ok) {
+            persistOnlineRoom(res.data.lobby.roomCode);
+            set({
+              onlineLobby: res.data.lobby,
+              myPlayerId: res.data.myPlayerId,
+              phpRoomVersion: res.data.version,
+              phpBotDriverId: res.data.botDriverId ?? null,
+              savedOnlineRoomCode: res.data.lobby.roomCode,
+              onlineError: null,
+            });
+            if (res.data.gameState) {
+              applyStateTransition(null, res.data.gameState);
+            }
+          } else {
+            persistOnlineRoom(null);
+            set({ savedOnlineRoomCode: null, onlineError: res.error });
+          }
+        } catch (err) {
+          set({
+            isConnectingOnline: false,
+            onlineError:
+              err instanceof Error ? err.message : 'Помилка перепідключення',
+          });
+        }
+        return;
+      }
+
+      const socket = ensureSocketBound();
       socket.emit(
         'reconnect_room',
         {
@@ -593,17 +735,26 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     leaveOnlineRoom: () => {
       const code = get().onlineLobby?.roomCode || get().savedOnlineRoomCode;
+      const transport = get().onlineTransport;
       if (code) {
-        const socket = ensureSocketBound();
-        socket.emit('leave_room', {
-          roomCode: code,
-          sessionToken: getOrCreateSessionToken(),
-        });
+        if (transport === 'php') {
+          phpApiCall('leave_room', {
+            roomCode: code,
+            sessionToken: getOrCreateSessionToken(),
+          }).catch(() => {});
+        } else if (transport === 'socket') {
+          ensureSocketBound().emit('leave_room', {
+            roomCode: code,
+            sessionToken: getOrCreateSessionToken(),
+          });
+        }
       }
       persistOnlineRoom(null);
       set({
         onlineLobby: null,
         myPlayerId: null,
+        phpRoomVersion: 0,
+        phpBotDriverId: null,
         savedOnlineRoomCode: null,
         game: get().game?.mode === 'ONLINE' ? null : get().game,
         onlineError: null,
@@ -613,6 +764,27 @@ export const useGameStore = create<GameStore>((set, get) => {
     updateOnlineProfile: (patch) => {
       const code = get().onlineLobby?.roomCode;
       if (!code) return;
+      if (get().onlineTransport === 'php') {
+        phpApiCall<{
+          ok: boolean;
+          lobby?: RoomLobbyState;
+          version?: number;
+        }>('lobby_update_profile', {
+          roomCode: code,
+          sessionToken: getOrCreateSessionToken(),
+          ...patch,
+        })
+          .then((res) => {
+            if (res.ok && res.lobby) {
+              set({
+                onlineLobby: res.lobby,
+                phpRoomVersion: res.version ?? get().phpRoomVersion,
+              });
+            }
+          })
+          .catch(() => {});
+        return;
+      }
       ensureSocketBound().emit('lobby_update_profile', {
         roomCode: code,
         sessionToken: getOrCreateSessionToken(),
@@ -623,6 +795,26 @@ export const useGameStore = create<GameStore>((set, get) => {
     addOnlineBot: () => {
       const code = get().onlineLobby?.roomCode;
       if (!code) return;
+      if (get().onlineTransport === 'php') {
+        phpApiCall<{
+          ok: boolean;
+          lobby?: RoomLobbyState;
+          version?: number;
+        }>('lobby_add_bot', {
+          roomCode: code,
+          sessionToken: getOrCreateSessionToken(),
+        })
+          .then((res) => {
+            if (res.ok && res.lobby) {
+              set({
+                onlineLobby: res.lobby,
+                phpRoomVersion: res.version ?? get().phpRoomVersion,
+              });
+            }
+          })
+          .catch(() => {});
+        return;
+      }
       ensureSocketBound().emit('lobby_add_bot', {
         roomCode: code,
         sessionToken: getOrCreateSessionToken(),
@@ -632,6 +824,28 @@ export const useGameStore = create<GameStore>((set, get) => {
     updateOnlineBot: (botPlayerId, patch) => {
       const code = get().onlineLobby?.roomCode;
       if (!code) return;
+      if (get().onlineTransport === 'php') {
+        phpApiCall<{
+          ok: boolean;
+          lobby?: RoomLobbyState;
+          version?: number;
+        }>('lobby_update_bot', {
+          roomCode: code,
+          sessionToken: getOrCreateSessionToken(),
+          botPlayerId,
+          ...patch,
+        })
+          .then((res) => {
+            if (res.ok && res.lobby) {
+              set({
+                onlineLobby: res.lobby,
+                phpRoomVersion: res.version ?? get().phpRoomVersion,
+              });
+            }
+          })
+          .catch(() => {});
+        return;
+      }
       ensureSocketBound().emit('lobby_update_bot', {
         roomCode: code,
         sessionToken: getOrCreateSessionToken(),
@@ -643,6 +857,27 @@ export const useGameStore = create<GameStore>((set, get) => {
     removeOnlineSeat: (targetPlayerId) => {
       const code = get().onlineLobby?.roomCode;
       if (!code) return;
+      if (get().onlineTransport === 'php') {
+        phpApiCall<{
+          ok: boolean;
+          lobby?: RoomLobbyState;
+          version?: number;
+        }>('lobby_remove_seat', {
+          roomCode: code,
+          sessionToken: getOrCreateSessionToken(),
+          targetPlayerId,
+        })
+          .then((res) => {
+            if (res.ok && res.lobby) {
+              set({
+                onlineLobby: res.lobby,
+                phpRoomVersion: res.version ?? get().phpRoomVersion,
+              });
+            }
+          })
+          .catch(() => {});
+        return;
+      }
       ensureSocketBound().emit('lobby_remove_seat', {
         roomCode: code,
         sessionToken: getOrCreateSessionToken(),
@@ -653,6 +888,27 @@ export const useGameStore = create<GameStore>((set, get) => {
     updateOnlineSettings: (settings) => {
       const code = get().onlineLobby?.roomCode;
       if (!code) return;
+      if (get().onlineTransport === 'php') {
+        phpApiCall<{
+          ok: boolean;
+          lobby?: RoomLobbyState;
+          version?: number;
+        }>('lobby_update_settings', {
+          roomCode: code,
+          sessionToken: getOrCreateSessionToken(),
+          settings,
+        })
+          .then((res) => {
+            if (res.ok && res.lobby) {
+              set({
+                onlineLobby: res.lobby,
+                phpRoomVersion: res.version ?? get().phpRoomVersion,
+              });
+            }
+          })
+          .catch(() => {});
+        return;
+      }
       ensureSocketBound().emit('lobby_update_settings', {
         roomCode: code,
         sessionToken: getOrCreateSessionToken(),
@@ -660,13 +916,67 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
     },
 
-    startOnlineGame: () => {
-      const code = get().onlineLobby?.roomCode;
-      if (!code) return;
+    startOnlineGame: async () => {
+      const lobby = get().onlineLobby;
+      if (!lobby) return;
+
+      if (get().onlineTransport === 'php') {
+        if (lobby.seats.length < 2) {
+          set({ onlineError: 'Потрібно щонайменше 2 учасники' });
+          return;
+        }
+        const playerInputs = lobby.seats.map((s) => ({
+          id: s.playerId,
+          name: s.name,
+          color: s.color,
+          avatar: s.avatar,
+          isBot: s.isBot,
+          botPersonality: s.botPersonality,
+        }));
+        const initialGameState = createInitialGameState(
+          playerInputs,
+          lobby.settings,
+          UKRAINE_BOARD,
+          'ONLINE',
+          lobby.roomCode
+        );
+        try {
+          const res = await phpApiCall<{
+            ok: boolean;
+            error?: string;
+            lobby?: RoomLobbyState;
+            gameState?: GameState;
+            version?: number;
+            botDriverId?: string;
+          }>('lobby_start_game', {
+            roomCode: lobby.roomCode,
+            sessionToken: getOrCreateSessionToken(),
+            initialGameState,
+          });
+          if (res.ok && res.gameState) {
+            set({
+              onlineLobby: res.lobby ?? lobby,
+              phpRoomVersion: res.version ?? get().phpRoomVersion + 1,
+              phpBotDriverId: res.botDriverId ?? get().phpBotDriverId,
+              onlineError: null,
+            });
+            applyStateTransition(null, res.gameState);
+          } else if (!res.ok) {
+            set({ onlineError: res.error ?? 'Помилка запуску гри' });
+          }
+        } catch (err) {
+          set({
+            onlineError:
+              err instanceof Error ? err.message : 'Помилка мережі',
+          });
+        }
+        return;
+      }
+
       ensureSocketBound().emit(
         'lobby_start_game',
         {
-          roomCode: code,
+          roomCode: lobby.roomCode,
           sessionToken: getOrCreateSessionToken(),
         },
         (res) => {
@@ -677,14 +987,109 @@ export const useGameStore = create<GameStore>((set, get) => {
       );
     },
 
-    toggleHostBotTakeover: (targetPlayerId) => {
+    toggleHostBotTakeover: async (targetPlayerId) => {
       const code = get().game?.roomId || get().onlineLobby?.roomCode;
       if (!code) return;
+
+      if (get().onlineTransport === 'php') {
+        const curGame = get().game;
+        if (!curGame) return;
+        const cloned = structuredClone(curGame);
+        const target = cloned.players.find((p) => p.id === targetPlayerId);
+        if (!target || target.isBankrupt) return;
+        target.isBot = !target.isBot;
+        target.botPersonality = target.botPersonality ?? 'balanced';
+
+        try {
+          const res = await phpApiCall<{
+            ok: boolean;
+            version?: number;
+            gameState?: GameState;
+            botDriverId?: string;
+          }>('commit_game_state', {
+            roomCode: code,
+            sessionToken: getOrCreateSessionToken(),
+            expectedVersion: get().phpRoomVersion,
+            actorId: get().myPlayerId,
+            actionType: 'HOST_TOGGLE_BOT',
+            nextGameState: cloned,
+          });
+          if (res.ok && res.gameState) {
+            set({
+              phpRoomVersion: res.version ?? get().phpRoomVersion + 1,
+              phpBotDriverId: res.botDriverId ?? get().phpBotDriverId,
+            });
+            applyStateTransition(curGame, res.gameState);
+          }
+        } catch {
+          // Next poll will sync
+        }
+        return;
+      }
+
       ensureSocketBound().emit('host_toggle_bot_takeover', {
         roomCode: code,
         sessionToken: getOrCreateSessionToken(),
         targetPlayerId,
       });
+    },
+
+    pollPhpRoomOnce: async () => {
+      if (get().onlineTransport !== 'php') return;
+      const roomCode =
+        (get().game?.mode === 'ONLINE' ? get().game?.roomId : null) ||
+        get().onlineLobby?.roomCode;
+      if (!roomCode) return;
+
+      const sentKnownVersion = get().phpRoomVersion;
+      try {
+        const res = await phpApiCall<{
+          ok: boolean;
+          unchanged?: boolean;
+          version?: number;
+          botDriverId?: string;
+          lobby?: RoomLobbyState;
+          gameState?: GameState | null;
+          lastActionType?: string | null;
+        }>('poll', {
+          roomCode,
+          sessionToken: getOrCreateSessionToken(),
+          knownVersion: sentKnownVersion,
+        });
+
+        if (!res.ok) return;
+
+        // Ignore out-of-order stale poll response if a local commit already advanced phpRoomVersion
+        if (
+          typeof res.version === 'number' &&
+          res.version < get().phpRoomVersion
+        ) {
+          return;
+        }
+
+        if (res.botDriverId && res.botDriverId !== get().phpBotDriverId) {
+          set({ phpBotDriverId: res.botDriverId });
+        }
+
+        if (!res.unchanged && typeof res.version === 'number') {
+          if (res.version > get().phpRoomVersion) {
+            const prevGame = get().game;
+            set({
+              phpRoomVersion: res.version,
+              onlineLobby: res.lobby ?? get().onlineLobby,
+            });
+            if (res.gameState) {
+              applyStateTransition(
+                prevGame,
+                res.gameState,
+                res.lastActionType
+              );
+            }
+          }
+        }
+      } catch {
+        // Transient network hiccup; next 1s poll will recover automatically
+      }
     },
 
     clearOnlineError: () => set({ onlineError: null }),
@@ -694,6 +1099,82 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (!prev) return;
 
       if (prev.mode === 'ONLINE') {
+        if (get().onlineTransport === 'php') {
+          const safeAction: GameAction =
+            action.type === 'ROLL_DICE'
+              ? { type: 'ROLL_DICE', playerId: action.playerId }
+              : action;
+
+          const next = applyGameAction(prev, safeAction, UKRAINE_BOARD);
+          if (next === prev) return;
+
+          const expectedVer = get().phpRoomVersion;
+          phpApiCall<{
+            ok: boolean;
+            conflict?: boolean;
+            error?: string;
+            version?: number;
+            gameState?: GameState;
+            botDriverId?: string;
+          }>('commit_game_state', {
+            roomCode: prev.roomId,
+            sessionToken: getOrCreateSessionToken(),
+            expectedVersion: expectedVer,
+            actorId: safeAction.playerId,
+            actionType: safeAction.type,
+            nextGameState: next,
+          })
+            .then(async (res) => {
+              if (res.ok && res.gameState) {
+                set({
+                  phpRoomVersion: res.version ?? expectedVer + 1,
+                  phpBotDriverId: res.botDriverId ?? get().phpBotDriverId,
+                });
+                applyStateTransition(get().game, res.gameState, safeAction.type);
+              } else if (res.conflict && res.gameState && res.version) {
+                // Concurrent update happened — rebase action once onto authoritative server state
+                set({
+                  phpRoomVersion: res.version,
+                  phpBotDriverId: res.botDriverId ?? get().phpBotDriverId,
+                });
+                applyStateTransition(get().game, res.gameState);
+                const rebased = applyGameAction(
+                  res.gameState,
+                  safeAction,
+                  UKRAINE_BOARD
+                );
+                if (rebased !== res.gameState) {
+                  const retry = await phpApiCall<{
+                    ok: boolean;
+                    version?: number;
+                    gameState?: GameState;
+                  }>('commit_game_state', {
+                    roomCode: prev.roomId,
+                    sessionToken: getOrCreateSessionToken(),
+                    expectedVersion: res.version,
+                    actorId: safeAction.playerId,
+                    actionType: safeAction.type,
+                    nextGameState: rebased,
+                  });
+                  if (retry.ok && retry.gameState) {
+                    set({
+                      phpRoomVersion: retry.version ?? res.version + 1,
+                    });
+                    applyStateTransition(
+                      get().game,
+                      retry.gameState,
+                      safeAction.type
+                    );
+                  }
+                }
+              } else if (res.error) {
+                set({ onlineError: res.error });
+              }
+            })
+            .catch(() => {});
+          return;
+        }
+
         const socket = ensureSocketBound();
         socket.emit(
           'game_action',

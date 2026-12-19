@@ -9,7 +9,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       workbox: {
-        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
+        navigateFallbackDenylist: [
+          /^\/api\.php/,
+          /^\/rooms_data/,
+          /^\/api/,
+          /^\/socket\.io/,
+        ],
       },
       manifest: {
         name: 'Монополія: Міста України',

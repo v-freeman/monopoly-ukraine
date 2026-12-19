@@ -10,16 +10,23 @@ export function useBotRunner(): void {
   const game = useGameStore((s) => s.game);
   const movingToken = useGameStore((s) => s.movingToken);
   const botSpeedMs = useGameStore((s) => s.botSpeedMs);
+  const onlineTransport = useGameStore((s) => s.onlineTransport);
+  const myPlayerId = useGameStore((s) => s.myPlayerId);
+  const phpBotDriverId = useGameStore((s) => s.phpBotDriverId);
   const dispatch = useGameStore((s) => s.dispatch);
 
   useEffect(() => {
-    if (
-      !game ||
-      game.mode === 'ONLINE' ||
-      game.phase === 'GAME_OVER' ||
-      movingToken
-    ) {
-      return;
+    if (!game || game.phase === 'GAME_OVER' || movingToken) return;
+
+    // In Socket.io mode, the Node.js server runs bots centrally.
+    // In PHP shared-hosting mode, the designated online player (Host) drives bots.
+    if (game.mode === 'ONLINE') {
+      const shouldDriveBotsInPhp =
+        onlineTransport === 'php' &&
+        Boolean(myPlayerId && myPlayerId === phpBotDriverId);
+      if (!shouldDriveBotsInPhp) {
+        return;
+      }
     }
 
     const actorId = getActiveActorId(game);
@@ -30,8 +37,8 @@ export function useBotRunner(): void {
 
     const delay =
       game.phase === 'AUCTION'
-        ? Math.max(260, Math.floor(botSpeedMs * 0.6))
-        : botSpeedMs;
+        ? Math.max(380, Math.floor(botSpeedMs * 0.65))
+        : Math.max(botSpeedMs, game.mode === 'ONLINE' ? 750 : botSpeedMs);
 
     const timer = window.setTimeout(() => {
       const state = useGameStore.getState();
@@ -43,5 +50,13 @@ export function useBotRunner(): void {
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [game, movingToken, botSpeedMs, dispatch]);
+  }, [
+    game,
+    movingToken,
+    botSpeedMs,
+    onlineTransport,
+    myPlayerId,
+    phpBotDriverId,
+    dispatch,
+  ]);
 }

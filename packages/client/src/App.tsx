@@ -10,6 +10,7 @@ import {
 import { useGameStore } from './store/useGameStore';
 import { useBotRunner } from './hooks/useBotRunner';
 import { useTokenMovement } from './hooks/useTokenMovement';
+import { useOnlinePoller } from './hooks/useOnlinePoller';
 import { SetupScreen } from './components/SetupScreen';
 import { OnlineLobbyScreen } from './components/OnlineLobbyScreen';
 import { BoardGrid } from './components/Board/BoardGrid';
@@ -22,6 +23,7 @@ import { PlayerToken3D } from './components/Common/PlayerToken3D';
 
 export const App: React.FC = () => {
   useTokenMovement();
+  useOnlinePoller();
   useBotRunner();
 
   const {

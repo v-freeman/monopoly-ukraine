@@ -2,5 +2,7 @@ node_modules/
 dist/
 .vite/
 .tools/
+rooms_data/
+*.zip
 *.local
 .DS_Store
