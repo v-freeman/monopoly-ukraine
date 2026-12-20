@@ -154,7 +154,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                <span>Українське видання • Онлайн + PWA • v1.6.5</span>
+                <span>Українське видання • Онлайн + PWA • v1.7</span>
                 <span className="text-amber-200 normal-case tracking-normal font-extrabold">
                   • by v-freeman
                 </span>
@@ -494,6 +494,21 @@ export const SetupScreen: React.FC = () => {
                     />
                   </label>
 
+                  <label className="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer">
+                    <span>🌦️ Події сезону (кожні 8 ходів)</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.seasonalEvents)}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          seasonalEvents: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 accent-amber-400"
+                    />
+                  </label>
+
                   <div className="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800">
                     <span>💰 Стартовий капітал</span>
                     <select
@@ -509,6 +524,26 @@ export const SetupScreen: React.FC = () => {
                       <option value={1500}>1500 ₴ (Класика)</option>
                       <option value={2000}>2000 ₴ (Швидкий старт)</option>
                       <option value={1200}>1200 ₴ (Хардкор)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800">
+                    <span>⏳ Ліміт часу партії</span>
+                    <select
+                      value={settings.gameTimeLimitMinutes ?? 0}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          gameTimeLimitMinutes: Number(e.target.value),
+                        })
+                      }
+                      className="bg-slate-800 border border-slate-700 rounded px-2 py-0.5 text-xs font-bold text-emerald-300"
+                    >
+                      <option value={0}>Без ліміту</option>
+                      <option value={20}>20 хв (Бліц)</option>
+                      <option value={30}>30 хв</option>
+                      <option value={45}>45 хв</option>
+                      <option value={60}>60 хв</option>
                     </select>
                   </div>
 

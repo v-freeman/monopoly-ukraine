@@ -43,6 +43,18 @@ export function groupHasAnyBuildings(
   return groupCells.some((c) => (state.properties[c.id]?.houses ?? 0) > 0);
 }
 
+export function getEffectiveHouseCost(
+  state: GameState,
+  cell: CellConfig
+): number {
+  const base = cell.houseCost ?? 0;
+  if (base <= 0) return 0;
+  if (state.activeEvent?.id === 'CONSTRUCTION_BOOM') {
+    return Math.max(5, Math.round((base * 0.8) / 5) * 5);
+  }
+  return base;
+}
+
 export function calculateRent(
   state: GameState,
   board: BoardConfig,
@@ -65,17 +77,17 @@ export function calculateRent(
   }
 
   if (cell.type === 'STREET' && cell.rent && cell.group) {
-    if (prop.houses > 0) {
-      return cell.rent[prop.houses] ?? cell.rent[0];
+    let rent =
+      prop.houses > 0
+        ? (cell.rent[prop.houses] ?? cell.rent[0])
+        : state.settings.doubleRentOnMonopoly &&
+            hasUnmortgagedMonopoly(state, board, ownerId, cell.group)
+          ? cell.rent[0] * 2
+          : cell.rent[0];
+    if (state.activeEvent?.id === 'TOURIST_SEASON') {
+      rent = Math.round(rent * 1.25);
     }
-    const baseRent = cell.rent[0];
-    if (
-      state.settings.doubleRentOnMonopoly &&
-      hasUnmortgagedMonopoly(state, board, ownerId, cell.group)
-    ) {
-      return baseRent * 2;
-    }
-    return baseRent;
+    return rent;
   }
 
   if (cell.type === 'RAILROAD' && cell.rent) {
@@ -86,7 +98,11 @@ export function calculateRent(
         !state.properties[c.id]?.isMortgaged
     ).length;
     if (ownedRailroads <= 0) return 0;
-    return cell.rent[Math.min(ownedRailroads - 1, cell.rent.length - 1)];
+    let rent = cell.rent[Math.min(ownedRailroads - 1, cell.rent.length - 1)];
+    if (state.activeEvent?.id === 'TRANSPORT_BOOM') {
+      rent = Math.round(rent * 1.5);
+    }
+    return rent;
   }
 
   if (cell.type === 'UTILITY') {
@@ -98,7 +114,11 @@ export function calculateRent(
     ).length;
     if (ownedUtilities <= 0) return 0;
     const multiplier = ownedUtilities >= 2 ? 10 : 4;
-    return diceSum * multiplier;
+    let rent = diceSum * multiplier;
+    if (state.activeEvent?.id === 'TRANSPORT_BOOM') {
+      rent = Math.round(rent * 1.5);
+    }
+    return rent;
   }
 
   return 0;
@@ -149,7 +169,8 @@ export function canBuildHouse(
     };
   }
 
-  if (player.balance < cell.houseCost) {
+  const effectiveCost = getEffectiveHouseCost(state, cell);
+  if (player.balance < effectiveCost) {
     return { ok: false, reason: 'Недостатньо коштів для будівництва' };
   }
 
@@ -250,7 +271,10 @@ export function canBuildGroupHouse(
     return fail('На частині міст групи вже будували у цьому ході');
   }
 
-  const totalCost = targetCells.reduce((acc, c) => acc + (c.houseCost ?? 0), 0);
+  const totalCost = targetCells.reduce(
+    (acc, c) => acc + getEffectiveHouseCost(state, c),
+    0
+  );
   if (player.balance < totalCost) {
     return fail(`Потрібно ${totalCost} ₴ для покращення всієї групи`);
   }

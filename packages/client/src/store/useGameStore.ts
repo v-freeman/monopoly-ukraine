@@ -25,6 +25,27 @@ import {
 
 const STORAGE_KEY = 'monopoly_ukraine_saved_game_v1';
 const ONLINE_ROOM_KEY = 'monopoly_ukraine_online_room_v1';
+const THEME_STORAGE_KEY = 'monopoly_ukraine_board_theme_v1';
+
+export type BoardTheme = 'dark' | 'classic' | 'light';
+
+function loadBoardTheme(): BoardTheme {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'dark' || raw === 'classic' || raw === 'light') return raw;
+    return 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function persistBoardTheme(theme: BoardTheme): void {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export interface TokenMovement {
   playerId: string;
@@ -189,7 +210,11 @@ interface GameStore {
   isCounterTradeMode: boolean;
   tradePartnerId: string | null;
   isRulesModalOpen: boolean;
+  isHotkeysModalOpen: boolean;
   soundEnabled: boolean;
+  soundVolume: number;
+  showRentHeatmap: boolean;
+  boardTheme: BoardTheme;
   botSpeedMs: number;
 
   // Online Multiplayer State (Socket.io or PHP Hosting)
@@ -257,7 +282,13 @@ interface GameStore {
   closeTradeModal: () => void;
   openRulesModal: () => void;
   closeRulesModal: () => void;
+  openHotkeysModal: () => void;
+  closeHotkeysModal: () => void;
+  toggleHotkeysModal: () => void;
   toggleSound: () => void;
+  setSoundVolume: (vol: number) => void;
+  toggleRentHeatmap: () => void;
+  cycleBoardTheme: () => void;
   setBotSpeed: (ms: number) => void;
 }
 
@@ -336,6 +367,24 @@ export const useGameStore = create<GameStore>((set, get) => {
         nextMovingToken = null;
         nextSelectedCell = next.players[next.turnIndex]?.position ?? 0;
       }
+    }
+
+    if (
+      prev &&
+      next.lastCard &&
+      (next.lastCard.id !== prev.lastCard?.id ||
+        next.lastCard.deck !== prev.lastCard?.deck)
+    ) {
+      soundFX.playCardFlip();
+    }
+
+    if (
+      prev &&
+      next.activeEvent &&
+      (next.activeEvent.startedTurn !== prev.activeEvent?.startedTurn ||
+        next.activeEvent.id !== prev.activeEvent?.id)
+    ) {
+      soundFX.playEvent();
     }
 
     if (next.mode === 'LOCAL') {
@@ -468,7 +517,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     isCounterTradeMode: false,
     tradePartnerId: null,
     isRulesModalOpen: false,
+    isHotkeysModalOpen: false,
     soundEnabled: true,
+    soundVolume: soundFX.volume,
+    showRentHeatmap: false,
+    boardTheme: loadBoardTheme(),
     botSpeedMs: 650,
 
     onlineTransport: null,
@@ -1337,11 +1390,38 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     closeRulesModal: () => set({ isRulesModalOpen: false }),
 
+    openHotkeysModal: () => set({ isHotkeysModalOpen: true }),
+
+    closeHotkeysModal: () => set({ isHotkeysModalOpen: false }),
+
+    toggleHotkeysModal: () =>
+      set((s) => ({ isHotkeysModalOpen: !s.isHotkeysModalOpen })),
+
     toggleSound: () =>
       set((s) => {
         const nextVal = !s.soundEnabled;
         soundFX.enabled = nextVal;
         return { soundEnabled: nextVal };
+      }),
+
+    setSoundVolume: (vol) => {
+      soundFX.setVolume(vol);
+      if (vol > 0 && !soundFX.enabled) {
+        soundFX.enabled = true;
+      }
+      set({ soundVolume: soundFX.volume, soundEnabled: vol > 0 });
+    },
+
+    toggleRentHeatmap: () =>
+      set((s) => ({ showRentHeatmap: !s.showRentHeatmap })),
+
+    cycleBoardTheme: () =>
+      set((s) => {
+        const order: BoardTheme[] = ['dark', 'classic', 'light'];
+        const nextTheme =
+          order[(order.indexOf(s.boardTheme) + 1) % order.length];
+        persistBoardTheme(nextTheme);
+        return { boardTheme: nextTheme };
       }),
 
     setBotSpeed: (ms) => set({ botSpeedMs: ms }),

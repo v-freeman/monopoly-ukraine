@@ -87,6 +87,25 @@ export interface GameSettings {
   fastMode?: boolean;
   /** Optional turn/auction timer in seconds (0 = disabled) */
   turnTimerSeconds?: number;
+  /** Seasonal regional events triggering periodically during the match */
+  seasonalEvents?: boolean;
+  /** Optional match time limit in minutes (0 = unlimited) */
+  gameTimeLimitMinutes?: number;
+}
+
+export type SeasonalEventId =
+  | 'TOURIST_SEASON'
+  | 'TAX_HOLIDAY'
+  | 'CONSTRUCTION_BOOM'
+  | 'TRANSPORT_BOOM';
+
+export interface ActiveSeasonalEvent {
+  id: SeasonalEventId;
+  emoji: string;
+  title: string;
+  description: string;
+  startedTurn: number;
+  endsTurn: number;
 }
 
 export type BotPersonality = 'balanced' | 'aggressive' | 'cautious';
@@ -238,6 +257,8 @@ export interface GameState {
   activeAuction: AuctionState | null;
   activeTrade: TradeOffer | null;
   winnerId: string | null;
+  activeEvent?: ActiveSeasonalEvent | null;
+  startedAt?: number;
   logs: GameLogEntry[];
   reactions?: RoomReaction[];
   stats?: GameStats;
@@ -288,4 +309,5 @@ export type GameAction =
   | { type: 'CANCEL_TRADE'; playerId: string }
   | { type: 'DISMISS_CARD'; playerId: string }
   | { type: 'SEND_REACTION'; playerId: string; emoji: string; text?: string }
+  | { type: 'END_BY_TIME_LIMIT'; playerId: string }
   | { type: 'END_TURN'; playerId: string };

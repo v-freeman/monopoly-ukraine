@@ -1,4 +1,5 @@
 import {
+  ActiveSeasonalEvent,
   AuctionState,
   BoardConfig,
   CardConfig,
@@ -10,6 +11,7 @@ import {
   Player,
   PlayerSetupInput,
   PropertyState,
+  SeasonalEventId,
   TradeOffer,
 } from '../types';
 import {
@@ -26,6 +28,7 @@ import {
   canMortgageProperty,
   canSellHouse,
   canUnmortgageProperty,
+  getEffectiveHouseCost,
   getHousesForHotel,
   getPlayerNetWorth,
   getUnmortgageCost,
@@ -43,7 +46,76 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   jailRentRule: 'COLLECT',
   fastMode: false,
   turnTimerSeconds: 0,
+  seasonalEvents: false,
+  gameTimeLimitMinutes: 0,
 };
+
+const SEASONAL_EVENTS_POOL: {
+  id: SeasonalEventId;
+  emoji: string;
+  title: string;
+  description: string;
+}[] = [
+  {
+    id: 'TOURIST_SEASON',
+    emoji: '🏖️',
+    title: 'Туристичний сезон',
+    description: '+25% до оренди на всіх містах',
+  },
+  {
+    id: 'TAX_HOLIDAY',
+    emoji: '🏛️',
+    title: 'Податкові канікули',
+    description: 'Податки на полі знижено на 50%',
+  },
+  {
+    id: 'CONSTRUCTION_BOOM',
+    emoji: '🏗️',
+    title: 'Будівельний бум',
+    description: 'Знижка -20% на будівництво будинків і готелів',
+  },
+  {
+    id: 'TRANSPORT_BOOM',
+    emoji: '🚆',
+    title: 'Транспортний бум',
+    description: '+50% до оренди на вокзалах, портах та інфраструктурі',
+  },
+];
+
+function updateSeasonalEvent(state: GameState): void {
+  if (!state.settings.seasonalEvents) return;
+
+  if (state.activeEvent && state.turnNumber > state.activeEvent.endsTurn) {
+    addLog(
+      state,
+      `🌤️ Подія «${state.activeEvent.title}» завершилася.`,
+      'info'
+    );
+    state.activeEvent = null;
+  }
+
+  if (
+    !state.activeEvent &&
+    state.turnNumber >= 5 &&
+    (state.turnNumber - 5) % 8 === 0
+  ) {
+    const picked =
+      SEASONAL_EVENTS_POOL[
+        Math.floor(Math.random() * SEASONAL_EVENTS_POOL.length)
+      ];
+    const event: ActiveSeasonalEvent = {
+      ...picked,
+      startedTurn: state.turnNumber,
+      endsTurn: state.turnNumber + 3,
+    };
+    state.activeEvent = event;
+    addLog(
+      state,
+      `${event.emoji} ПОДІЯ СЕЗОНУ: «${event.title}» — ${event.description} (на 4 ходи)!`,
+      'alert'
+    );
+  }
+}
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -211,6 +283,8 @@ export function createInitialGameState(
     activeAuction: null,
     activeTrade: null,
     winnerId: null,
+    activeEvent: null,
+    startedAt: Date.now(),
     logs: initialLogs,
     reactions: [],
     stats: {
@@ -330,6 +404,7 @@ function advanceToNextPlayer(state: GameState, board: BoardConfig): void {
 
   const nextPlayer = state.players[nextIdx];
   state.phase = nextPlayer.inJail ? 'JAIL_DECISION' : 'ROLL_DICE';
+  updateSeasonalEvent(state);
   addLog(state, `Хід переходить до гравця ${nextPlayer.name}.`, 'info');
 }
 
@@ -622,8 +697,20 @@ function resolveLanding(
       break;
     }
     case 'TAX': {
-      const tax = cell.taxAmount ?? 100;
-      chargePlayerOrCreateDebt(state, player.id, 'BANK', tax, cell.name);
+      const baseTax = cell.taxAmount ?? 100;
+      const tax =
+        state.activeEvent?.id === 'TAX_HOLIDAY'
+          ? Math.round(baseTax * 0.5)
+          : baseTax;
+      chargePlayerOrCreateDebt(
+        state,
+        player.id,
+        'BANK',
+        tax,
+        state.activeEvent?.id === 'TAX_HOLIDAY'
+          ? `${cell.name} (-50% канікули)`
+          : cell.name
+      );
       break;
     }
     case 'CHANCE': {
@@ -1196,7 +1283,7 @@ export function applyGameAction(
 
       const cell = getCellConfig(board, action.cellId);
       const prop = state.properties[action.cellId];
-      const cost = cell.houseCost ?? 0;
+      const cost = getEffectiveHouseCost(state, cell);
 
       currentPlayer.balance -= cost;
       if (!state.builtCellIdsThisTurn) {
@@ -1752,6 +1839,31 @@ export function applyGameAction(
       }
       state.activeTrade = null;
       state.phase = state.pendingDebt ? 'DEBT_RESOLUTION' : 'MANAGEMENT';
+      return state;
+    }
+
+    case 'END_BY_TIME_LIMIT': {
+      if (state.phase === 'GAME_OVER') return prevState;
+      recordNetWorthSnapshot(state, board);
+      const activePlayers = state.players.filter((p) => !p.isBankrupt);
+      if (activePlayers.length === 0) return prevState;
+      const sorted = [...activePlayers].sort(
+        (a, b) =>
+          getPlayerNetWorth(state, board, b.id) -
+          getPlayerNetWorth(state, board, a.id)
+      );
+      const winner = sorted[0];
+      const bestWorth = getPlayerNetWorth(state, board, winner.id);
+      state.winnerId = winner.id;
+      state.phase = 'GAME_OVER';
+      state.activeAuction = null;
+      state.activeTrade = null;
+      state.pendingDebt = null;
+      addLog(
+        state,
+        `⏱️ Час партії вийшов! За найбільшим капіталом (${bestWorth} ₴) перемагає ${winner.name}!`,
+        'alert'
+      );
       return state;
     }
 

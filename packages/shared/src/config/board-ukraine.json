@@ -495,6 +495,22 @@
       "description": "Вас обрали головою ради! Сплатіть кожному гравцю по 50 ₴.",
       "effect": "PAY_TO_PLAYERS",
       "amount": 50
+    },
+    {
+      "id": 13,
+      "deck": "CHANCE",
+      "title": "Грант Дія.City",
+      "description": "Ваш IT-проєкт переміг у конкурсі інновацій! Отримайте 150 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 150
+    },
+    {
+      "id": 14,
+      "deck": "CHANCE",
+      "title": "Поїздка до Львова на каву",
+      "description": "Вирушайте на поле Львів (якщо пройдете СТАРТ — отримайте 200 ₴).",
+      "effect": "MOVE_TO",
+      "targetCellId": 34
     }
   ],
   "chestCards": [
@@ -592,6 +608,22 @@
       "description": "Оплата гірськолижного туру — сплатіть 75 ₴.",
       "effect": "PAY_MONEY",
       "amount": 75
+    },
+    {
+      "id": 113,
+      "deck": "CHEST",
+      "title": "Сорочинський ярмарок",
+      "description": "Вдалий продаж крафтової продукції на ярмарку: +90 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 90
+    },
+    {
+      "id": 114,
+      "deck": "CHEST",
+      "title": "Премія за енергоефективність",
+      "description": "Державна компенсація за сонячні панелі на ваших об'єктах: +110 ₴.",
+      "effect": "GAIN_MONEY",
+      "amount": 110
     }
   ]
 }

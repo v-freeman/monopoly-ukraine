@@ -20,6 +20,7 @@ import {
   Skull,
   Trophy,
   X,
+  Zap,
 } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { getContrastTextColor } from '../../utils/boardLayout';
@@ -107,7 +108,8 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
       {/* Drawn Chance / Chest Card centered right where the Property Card sits */}
       {includeCardBanner && showCardBanner && game.lastCard && !isCardPrimaryCenter && (
         <div
-          className={`${containerWidthClass} bg-gradient-to-b from-amber-500/20 to-slate-900/95 border-2 border-amber-400/60 rounded-xl px-3.5 py-2.5 shadow-xl flex items-start justify-between gap-2 text-center`}
+          key={`card-banner-${game.lastCard.deck}-${game.lastCard.id}-${game.turnNumber}`}
+          className={`${containerWidthClass} animate-card-flip bg-gradient-to-b from-amber-500/20 to-slate-900/95 border-2 border-amber-400/60 rounded-xl px-3.5 py-2.5 shadow-xl flex items-start justify-between gap-2 text-center`}
         >
           <div className="flex-1 text-xs">
             <div className="font-extrabold text-amber-300 uppercase tracking-wide">
@@ -133,7 +135,8 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
 
       {isCardPrimaryCenter && game.lastCard ? (
         <div
-          className={`${containerWidthClass} bg-slate-900/95 border-2 border-amber-400/75 rounded-xl shadow-2xl overflow-hidden text-center`}
+          key={`card-primary-${game.lastCard.deck}-${game.lastCard.id}-${game.turnNumber}`}
+          className={`${containerWidthClass} animate-card-flip bg-slate-900/95 border-2 border-amber-400/75 rounded-xl shadow-2xl overflow-hidden text-center`}
         >
           <div
             className={`px-3 py-2.5 flex items-center justify-between gap-2 ${
@@ -616,6 +619,35 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
           const houseRefund = targetCell
             ? Math.floor((targetCell.houseCost ?? 0) / 2)
             : 0;
+          const shortage = Math.max(0, debt.amount - debtor.balance);
+
+          // Anti-crisis 1-click helpers: cheapest mortgageable non-monopoly (or any) & cheapest sellable house
+          const quickMortgageCell =
+            isControllableDebtor && shortage > 0
+              ? debtorCells
+                  .filter(
+                    (c) =>
+                      canMortgageProperty(
+                        game,
+                        UKRAINE_BOARD,
+                        debtor.id,
+                        c.id
+                      ).ok
+                  )
+                  .sort((a, b) => (a.mortgageValue ?? 0) - (b.mortgageValue ?? 0))[0] ??
+                null
+              : null;
+
+          const quickSellHouseCell =
+            isControllableDebtor && shortage > 0
+              ? debtorCells
+                  .filter(
+                    (c) =>
+                      canSellHouse(game, UKRAINE_BOARD, debtor.id, c.id).ok
+                  )
+                  .sort((a, b) => (a.houseCost ?? 0) - (b.houseCost ?? 0))[0] ??
+                null
+              : null;
 
           return (
             <>
@@ -630,7 +662,15 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                   Причина: <strong>{debt.reason}</strong>. Оберіть своє місто нижче та натисніть <strong>«Продати будинок»</strong> або <strong>«Закласти у банк»</strong>.
                 </p>
                 <div className="bg-slate-950/80 rounded-lg p-2 flex justify-between items-center">
-                  <span>Готівка зараз:</span>
+                  <span>
+                    Готівка зараз
+                    {shortage > 0 && (
+                      <span className="ml-1 text-rose-300 font-semibold">
+                        (бракує {shortage} ₴)
+                      </span>
+                    )}
+                    :
+                  </span>
                   <span
                     className={`font-extrabold text-sm ${
                       debtor.balance >= debt.amount
@@ -641,6 +681,54 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                     {debtor.balance} / {debt.amount} ₴
                   </span>
                 </div>
+
+                {/* Quick Anti-Crisis 1-Click Helper */}
+                {isControllableDebtor &&
+                  shortage > 0 &&
+                  (quickMortgageCell || quickSellHouseCell) && (
+                    <div className="bg-amber-500/10 border border-amber-400/40 rounded-xl p-2 space-y-1.5">
+                      <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-300">
+                        <Zap className="w-3 h-3 shrink-0" />
+                        Антикризовий помічник (1 клік)
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {quickMortgageCell && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              dispatch({
+                                type: 'MORTGAGE_PROPERTY',
+                                playerId: debtor.id,
+                                cellId: quickMortgageCell.id,
+                              })
+                            }
+                            className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] py-1.5 px-2.5 rounded-lg transition"
+                          >
+                            <Lock className="w-3 h-3 shrink-0" />
+                            Закласти {quickMortgageCell.shortName} (+
+                            {quickMortgageCell.mortgageValue}₴)
+                          </button>
+                        )}
+                        {quickSellHouseCell && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              dispatch({
+                                type: 'SELL_HOUSE',
+                                playerId: debtor.id,
+                                cellId: quickSellHouseCell.id,
+                              })
+                            }
+                            className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1 bg-orange-400 hover:bg-orange-300 text-slate-950 font-extrabold text-[11px] py-1.5 px-2.5 rounded-lg transition"
+                          >
+                            <MinusCircle className="w-3 h-3 shrink-0" />
+                            Продати будинок ({quickSellHouseCell.shortName} +
+                            {Math.floor((quickSellHouseCell.houseCost ?? 0) / 2)}₴)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                 {debtorCells.length > 0 ? (
                   <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">

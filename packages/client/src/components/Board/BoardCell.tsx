@@ -6,6 +6,7 @@ import {
   PropertyState,
 } from '@monopoly/shared';
 import { Lock } from 'lucide-react';
+import { BoardTheme } from '../../store/useGameStore';
 import { getCellGridPosition } from '../../utils/boardLayout';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 
@@ -16,6 +17,8 @@ interface BoardCellProps {
   propState?: PropertyState;
   owner?: Player;
   groupHighlight?: GroupHighlight;
+  rentHeatmap?: { amount: number; label: string };
+  boardTheme?: BoardTheme;
   playersHere: Player[];
   isSelected: boolean;
   isMissingTarget?: boolean;
@@ -56,6 +59,8 @@ export const BoardCell: React.FC<BoardCellProps> = ({
   propState,
   owner,
   groupHighlight = 'none',
+  rentHeatmap,
+  boardTheme = 'dark',
   playersHere,
   isSelected,
   isMissingTarget = false,
@@ -127,6 +132,28 @@ export const BoardCell: React.FC<BoardCellProps> = ({
 
   const isMonopoly = groupHighlight === 'monopoly' && Boolean(owner);
   const isNearMonopoly = groupHighlight === 'near' && Boolean(owner);
+  const isLightBoard = boardTheme === 'light' || boardTheme === 'classic';
+
+  const cellBgClasses =
+    boardTheme === 'classic'
+      ? 'bg-[#d8ead3]'
+      : boardTheme === 'light'
+        ? 'bg-slate-50'
+        : 'bg-slate-900/95';
+
+  const cellHoverClasses =
+    boardTheme === 'classic'
+      ? 'hover:bg-[#cbe3c4]'
+      : boardTheme === 'light'
+        ? 'hover:bg-white'
+        : 'hover:bg-slate-800/90';
+
+  const defaultBorderColor =
+    boardTheme === 'classic'
+      ? 'rgba(20, 83, 45, 0.35)'
+      : boardTheme === 'light'
+        ? 'rgba(148, 163, 184, 0.7)'
+        : 'rgba(51, 65, 85, 0.85)';
 
   return (
     <button
@@ -141,7 +168,7 @@ export const BoardCell: React.FC<BoardCellProps> = ({
             ? '#FBBF24'
             : owner
               ? owner.color
-              : 'rgba(51, 65, 85, 0.85)',
+              : defaultBorderColor,
         boxShadow:
           isMonopoly && owner
             ? `inset 0 0 0 2px ${owner.color}, inset 0 0 14px ${owner.color}44`
@@ -149,16 +176,16 @@ export const BoardCell: React.FC<BoardCellProps> = ({
               ? `inset 0 0 10px ${owner.color}30`
               : undefined,
       }}
-      className={`relative bg-slate-900/95 border flex flex-col items-center justify-center p-0.5 overflow-hidden select-none transition-all focus:outline-none ${
+      className={`relative ${cellBgClasses} border flex flex-col items-center justify-center p-0.5 overflow-hidden select-none transition-all focus:outline-none ${
         isMonopoly ? 'border-2 z-10' : ''
       } ${
         isMissingTarget
           ? 'ring-2 sm:ring-4 ring-sky-400 z-30 bg-sky-950/70 animate-pulse'
           : isSteppingHere
-            ? 'ring-2 ring-amber-300 z-20 bg-slate-800/95'
+            ? `ring-2 ring-amber-300 z-20 ${isLightBoard ? 'bg-amber-100' : 'bg-slate-800/95'}`
             : isSelected
-              ? 'ring-2 ring-amber-400 z-20 bg-slate-800'
-              : 'hover:bg-slate-800/90'
+              ? `ring-2 ring-amber-400 z-20 ${isLightBoard ? 'bg-amber-50' : 'bg-slate-800'}`
+              : cellHoverClasses
       } ${isAuctionTarget ? 'animate-pulse ring-2 ring-amber-300 z-20' : ''}`}
       title={`${cell.name}${cell.price ? ` (${cell.price} ₴)` : ''}${
         owner ? ` • Власник: ${owner.name}` : ''
@@ -260,18 +287,48 @@ export const BoardCell: React.FC<BoardCellProps> = ({
         )}
 
         {/* Short name */}
-        <span className="hidden md:block text-[10px] lg:text-[13px] font-bold text-slate-100 truncate max-w-full px-1 mt-0.5">
+        <span
+          className={`hidden md:block text-[10px] lg:text-[13px] font-bold truncate max-w-full px-1 mt-0.5 ${
+            isLightBoard ? 'text-slate-900' : 'text-slate-100'
+          }`}
+        >
           {cell.shortName}
         </span>
 
-        {/* Price or Tax */}
-        {cell.price && (
-          <span className="text-[8px] sm:text-[10px] md:text-[11px] lg:text-xs font-extrabold text-slate-300 leading-none mt-0.5">
-            {cell.price}
+        {/* Price, Rent Heatmap Badge, or Tax */}
+        {rentHeatmap ? (
+          <span
+            className={`text-[8px] sm:text-[10px] md:text-[11px] lg:text-xs font-black leading-none mt-0.5 px-1 py-0.5 rounded border shadow-sm ${
+              rentHeatmap.amount === 0
+                ? 'bg-slate-800/90 text-slate-400 border-slate-700'
+                : rentHeatmap.amount >= 500
+                  ? 'bg-rose-600/90 text-white border-rose-300/80 shadow-rose-950/70'
+                  : rentHeatmap.amount >= 200
+                    ? 'bg-orange-500/90 text-slate-950 border-orange-200/80'
+                    : rentHeatmap.amount >= 50
+                      ? 'bg-amber-400/90 text-slate-950 border-amber-200/80'
+                      : 'bg-emerald-500/85 text-slate-950 border-emerald-200/70'
+            }`}
+          >
+            {rentHeatmap.label}
           </span>
+        ) : (
+          cell.price && (
+            <span
+              className={`text-[8px] sm:text-[10px] md:text-[11px] lg:text-xs font-extrabold leading-none mt-0.5 ${
+                isLightBoard ? 'text-slate-700' : 'text-slate-300'
+              }`}
+            >
+              {cell.price}
+            </span>
+          )
         )}
         {cell.taxAmount && (
-          <span className="text-[8px] sm:text-[10px] md:text-[11px] lg:text-xs font-extrabold text-rose-400 leading-none mt-0.5">
+          <span
+            className={`text-[8px] sm:text-[10px] md:text-[11px] lg:text-xs font-extrabold leading-none mt-0.5 ${
+              isLightBoard ? 'text-rose-700' : 'text-rose-400'
+            }`}
+          >
             -{cell.taxAmount}
           </span>
         )}

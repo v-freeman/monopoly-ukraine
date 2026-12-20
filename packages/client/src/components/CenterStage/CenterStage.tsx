@@ -26,6 +26,7 @@ export const CenterStage: React.FC = () => {
     diceRollSeq,
     balanceDeltas,
     turnSecondsLeft,
+    boardTheme,
     dispatch,
     finishTokenMovement,
     openTradeModal,
@@ -46,10 +47,17 @@ export const CenterStage: React.FC = () => {
     : null;
   const isMoving = Boolean(movingToken);
 
+  const centerBgClasses =
+    boardTheme === 'classic'
+      ? 'bg-gradient-to-b from-emerald-950/95 via-teal-950/95 to-emerald-950/95 border-emerald-800/80'
+      : boardTheme === 'light'
+        ? 'bg-gradient-to-b from-slate-900/95 via-slate-800/95 to-slate-900/95 border-slate-400/50'
+        : 'bg-gradient-to-b from-slate-950/95 via-slate-900/95 to-slate-950/95 border-slate-800';
+
   return (
     <div
       style={{ gridRow: '2 / 11', gridColumn: '2 / 11' }}
-      className="bg-gradient-to-b from-slate-950/95 via-slate-900/95 to-slate-950/95 border border-slate-800 m-0.5 sm:m-1 rounded-xl flex flex-col justify-between p-2 sm:p-4 overflow-y-auto"
+      className={`${centerBgClasses} border m-0.5 sm:m-1 rounded-xl flex flex-col justify-between p-2 sm:p-4 overflow-y-auto transition-colors`}
     >
       {/* MOBILE Center Hub (< md): Clean 3D Dice + Current Cell Badge (Full Card sits below board!) */}
       <div className="flex md:hidden flex-1 flex-col items-center justify-center gap-2 py-1 text-center">
@@ -281,10 +289,14 @@ export const CenterStage: React.FC = () => {
                 onClick={() =>
                   dispatch({ type: 'ROLL_DICE', playerId: currentPlayer.id })
                 }
+                title="Кинути кубики (Space / Enter)"
                 className="w-full sm:w-auto min-w-[160px] md:min-w-[200px] inline-flex items-center justify-center gap-1.5 md:gap-2 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold text-xs md:text-base py-2 md:py-2.5 px-4 md:px-6 rounded-xl shadow-lg transition"
               >
                 <Dices className="w-4 h-4 md:w-5 md:h-5" />
                 Кинути кубики
+                <kbd className="hidden md:inline-block text-[10px] font-bold bg-slate-950/20 px-1.5 py-0.5 rounded">
+                  Space
+                </kbd>
               </button>
             )}
 
@@ -299,9 +311,13 @@ export const CenterStage: React.FC = () => {
                       playerId: currentPlayer.id,
                     })
                   }
+                  title="Купити ділянку (клавіша B)"
                   className="w-full inline-flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-35 text-slate-950 font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl shadow transition"
                 >
                   Купити ({currentCell.price}₴)
+                  <kbd className="hidden md:inline-block text-[10px] font-bold bg-slate-950/20 px-1 py-0.5 rounded">
+                    B
+                  </kbd>
                 </button>
                 <button
                   type="button"
@@ -311,10 +327,14 @@ export const CenterStage: React.FC = () => {
                       playerId: currentPlayer.id,
                     })
                   }
+                  title="Відмовитися / Аукціон (клавіша A)"
                   className="w-full inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl transition"
                 >
                   <Gavel className="w-3.5 h-3.5 md:w-4 md:h-4" />
                   {game.settings.enableAuctions ? 'Аукціон' : 'Пас'}
+                  <kbd className="hidden md:inline-block text-[10px] font-bold bg-slate-950/50 text-slate-400 px-1 py-0.5 rounded">
+                    A
+                  </kbd>
                 </button>
               </div>
             )}
@@ -333,11 +353,15 @@ export const CenterStage: React.FC = () => {
                   onClick={() =>
                     dispatch({ type: 'END_TURN', playerId: currentPlayer.id })
                   }
+                  title="Завершити хід (Space / Enter)"
                   className="w-full inline-flex items-center justify-center gap-1 bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-3 md:px-6 rounded-xl shadow transition"
                 >
                   {game.canRollAgain && !currentPlayer.inJail
                     ? '🎲 Кинути ще раз!'
                     : 'Завершити хід →'}
+                  <kbd className="hidden md:inline-block text-[10px] font-bold bg-white/15 px-1.5 py-0.5 rounded">
+                    Space
+                  </kbd>
                 </button>
               </div>
             )}

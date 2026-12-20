@@ -446,6 +446,21 @@ export const OnlineLobbyScreen: React.FC = () => {
                   />
                 </label>
 
+                <label className="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                  <span>🌦️ Події сезону</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isHost}
+                    checked={Boolean(onlineLobby.settings.seasonalEvents)}
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        seasonalEvents: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-amber-400"
+                  />
+                </label>
+
                 <div className="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
                   <span>💰 Капітал</span>
                   <select
@@ -461,6 +476,26 @@ export const OnlineLobbyScreen: React.FC = () => {
                     <option value={1500}>1500 ₴</option>
                     <option value={2000}>2000 ₴</option>
                     <option value={1200}>1200 ₴</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                  <span>⏳ Ліміт партії</span>
+                  <select
+                    disabled={!isHost}
+                    value={onlineLobby.settings.gameTimeLimitMinutes ?? 0}
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        gameTimeLimitMinutes: Number(e.target.value),
+                      })
+                    }
+                    className="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-bold text-emerald-300 disabled:opacity-70"
+                  >
+                    <option value={0}>Без ліміту</option>
+                    <option value={20}>20 хв</option>
+                    <option value={30}>30 хв</option>
+                    <option value={45}>45 хв</option>
+                    <option value={60}>60 хв</option>
                   </select>
                 </div>
 

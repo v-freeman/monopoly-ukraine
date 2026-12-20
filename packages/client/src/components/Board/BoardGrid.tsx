@@ -1,5 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { getGroupCells, Player, UKRAINE_BOARD } from '@monopoly/shared';
+import {
+  calculateRent,
+  getGroupCells,
+  Player,
+  UKRAINE_BOARD,
+} from '@monopoly/shared';
 import { TokenMovement, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 import { BoardCell, GroupHighlight } from './BoardCell';
@@ -94,6 +99,8 @@ export const BoardGrid: React.FC = () => {
   const selectedCellId = useGameStore((s) => s.selectedCellId);
   const highlightedCellIds = useGameStore((s) => s.highlightedCellIds);
   const movingToken = useGameStore((s) => s.movingToken);
+  const showRentHeatmap = useGameStore((s) => s.showRentHeatmap);
+  const boardTheme = useGameStore((s) => s.boardTheme);
   const selectCell = useGameStore((s) => s.selectCell);
   const boardRef = useRef<HTMLDivElement>(null);
   const [nowTs, setNowTs] = useState(() => Date.now());
@@ -118,11 +125,27 @@ export const BoardGrid: React.FC = () => {
     ? game.players.find((p) => p.id === movingToken.playerId)
     : undefined;
 
+  const outerFrameClasses =
+    boardTheme === 'classic'
+      ? 'bg-emerald-950 border-emerald-800'
+      : boardTheme === 'light'
+        ? 'bg-slate-200 border-slate-300'
+        : 'bg-slate-950 border-slate-800';
+
+  const gridBgClasses =
+    boardTheme === 'classic'
+      ? 'bg-emerald-900/60'
+      : boardTheme === 'light'
+        ? 'bg-slate-300'
+        : 'bg-slate-800/70';
+
   return (
-    <div className="w-full max-w-[98vw] sm:max-w-[1340px] aspect-square mx-auto bg-slate-950 border-2 border-slate-800 rounded-2xl shadow-2xl p-0.5 sm:p-1.5">
+    <div
+      className={`w-full max-w-[98vw] sm:max-w-[1340px] aspect-square mx-auto border-2 rounded-2xl shadow-2xl p-0.5 sm:p-1.5 transition-colors ${outerFrameClasses}`}
+    >
       <div ref={boardRef} className="relative w-full h-full">
         <div
-          className="w-full h-full grid gap-[1px] sm:gap-[2px] bg-slate-800/70 rounded-xl overflow-hidden"
+          className={`w-full h-full grid gap-[1px] sm:gap-[2px] rounded-xl overflow-hidden transition-colors ${gridBgClasses}`}
           style={{
             gridTemplateColumns: '1.38fr repeat(9, minmax(0, 1fr)) 1.38fr',
             gridTemplateRows: '1.38fr repeat(9, minmax(0, 1fr)) 1.38fr',
@@ -184,6 +207,31 @@ export const BoardGrid: React.FC = () => {
               }
             }
 
+            let rentHeatmap: { amount: number; label: string } | undefined;
+            if (showRentHeatmap && owner && !propState?.isMortgaged) {
+              const rentAmount = calculateRent(game, UKRAINE_BOARD, cell.id, 7);
+              if (cell.type === 'UTILITY') {
+                if (rentAmount === 0) {
+                  rentHeatmap = { amount: 0, label: '0₴' };
+                } else {
+                  const ownedUtils = UKRAINE_BOARD.cells.filter(
+                    (c) =>
+                      c.type === 'UTILITY' &&
+                      game.properties[c.id]?.ownerId === owner.id
+                  ).length;
+                  rentHeatmap = {
+                    amount: rentAmount,
+                    label: ownedUtils >= 2 ? '×10🎲' : '×4🎲',
+                  };
+                }
+              } else {
+                rentHeatmap = {
+                  amount: rentAmount,
+                  label: `${rentAmount}₴`,
+                };
+              }
+            }
+
             return (
               <BoardCell
                 key={cell.id}
@@ -191,6 +239,8 @@ export const BoardGrid: React.FC = () => {
                 propState={propState}
                 owner={owner}
                 groupHighlight={groupHighlight}
+                rentHeatmap={rentHeatmap}
+                boardTheme={boardTheme}
                 playersHere={playersHere}
                 isSelected={selectedCellId === cell.id}
                 isMissingTarget={highlightedCellIds.includes(cell.id)}

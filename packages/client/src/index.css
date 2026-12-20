@@ -100,6 +100,26 @@
   animation: dice-tumble-right 0.46s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes card-flip-3d {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(165deg) scale(0.86);
+  }
+  55% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(-8deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
+}
+
+.animate-card-flip {
+  animation: card-flip-3d 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-style: preserve-3d;
+}
+
 .animate-money-badge {
   animation: float-money-badge 1.85s ease-out forwards;
 }

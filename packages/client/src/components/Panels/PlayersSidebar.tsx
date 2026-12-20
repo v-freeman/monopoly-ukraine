@@ -12,9 +12,11 @@ import {
   Bot,
   Handshake,
   ScrollText,
+  Search,
   Store,
   Users,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
@@ -64,6 +66,10 @@ export const PlayersSidebar: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'players' | 'unowned' | 'logs'>(
     'players'
   );
+  const [logFilter, setLogFilter] = useState<
+    'all' | 'money' | 'trade' | 'auction' | 'alert'
+  >('all');
+  const [logSearch, setLogSearch] = useState('');
 
   if (!game) return null;
 
@@ -714,31 +720,100 @@ export const PlayersSidebar: React.FC = () => {
       )}
 
       {/* TAB 3: EVENT LOGS */}
-      {activeTab === 'logs' && (
-        <div className="flex-1 overflow-y-auto p-3 space-y-1.5 text-xs">
-          {game.logs.map((entry) => (
-            <div
-              key={entry.id}
-              className={`px-2.5 py-1.5 rounded-lg border ${
-                entry.type === 'alert'
-                  ? 'bg-rose-950/30 border-rose-800/40 text-rose-200'
-                  : entry.type === 'money'
-                    ? 'bg-emerald-950/25 border-emerald-800/30 text-emerald-200'
-                    : entry.type === 'auction'
-                      ? 'bg-amber-950/25 border-amber-800/30 text-amber-200'
-                      : entry.type === 'trade'
-                        ? 'bg-sky-950/30 border-sky-800/40 text-sky-200'
-                        : 'bg-slate-950/40 border-slate-800/60 text-slate-300'
-              }`}
-            >
-              <span className="text-[10px] font-bold opacity-60 mr-1.5">
-                [Хід {entry.turn}]
-              </span>
-              {entry.text}
+      {activeTab === 'logs' && (() => {
+        const q = logSearch.trim().toLowerCase();
+        const filteredLogs = game.logs.filter((entry) => {
+          if (logFilter !== 'all' && entry.type !== logFilter) return false;
+          if (q && !entry.text.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const filterPills: {
+          id: 'all' | 'money' | 'trade' | 'auction' | 'alert';
+          label: string;
+        }[] = [
+          { id: 'all', label: 'Усі' },
+          { id: 'money', label: '💰 Гроші' },
+          { id: 'trade', label: '🤝 Угоди' },
+          { id: 'auction', label: '🔨 Аукціон' },
+          { id: 'alert', label: '⚠️ Події' },
+        ];
+
+        return (
+          <div className="flex-1 flex flex-col overflow-hidden">
+            {/* Log Filter & Search Bar */}
+            <div className="p-2.5 border-b border-slate-800/80 bg-slate-950/50 space-y-2 shrink-0">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                  placeholder="Пошук у журналі (гравець, місто...)"
+                  className="w-full bg-slate-900 border border-slate-700/80 rounded-lg pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-500"
+                />
+                {logSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setLogSearch('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    title="Очистити пошук"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {filterPills.map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setLogFilter(pill.id)}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold border transition ${
+                      logFilter === pill.id
+                        ? 'bg-sky-500/20 border-sky-500/70 text-sky-200'
+                        : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
-      )}
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-1.5 text-xs">
+              {filteredLogs.length === 0 ? (
+                <div className="text-center text-slate-500 py-8 text-xs">
+                  Записів за цим фільтром не знайдено.
+                </div>
+              ) : (
+                filteredLogs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className={`px-2.5 py-1.5 rounded-lg border ${
+                      entry.type === 'alert'
+                        ? 'bg-rose-950/30 border-rose-800/40 text-rose-200'
+                        : entry.type === 'money'
+                          ? 'bg-emerald-950/25 border-emerald-800/30 text-emerald-200'
+                          : entry.type === 'auction'
+                            ? 'bg-amber-950/25 border-amber-800/30 text-amber-200'
+                            : entry.type === 'trade'
+                              ? 'bg-sky-950/30 border-sky-800/40 text-sky-200'
+                              : 'bg-slate-950/40 border-slate-800/60 text-slate-300'
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold opacity-60 mr-1.5">
+                      [Хід {entry.turn}]
+                    </span>
+                    {entry.text}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
