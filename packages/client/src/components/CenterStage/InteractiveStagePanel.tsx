@@ -526,14 +526,27 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
               >
                 <Check className="w-4 h-4 shrink-0" /> Прийняти
               </button>
-              <button
-                type="button"
-                onClick={() => openCounterTradeModal()}
-                title="Змінити умови та надіслати зустрічну пропозицію"
-                className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-2.5 sm:py-2 px-2 rounded-lg transition"
-              >
-                <RefreshCw className="w-3.5 h-3.5 shrink-0" /> Зустрічна
-              </button>
+              {(() => {
+                const counterLimitReached = Boolean(
+                  game.settings.limitTradesPerTurn &&
+                    (game.counterOffersThisTurn ?? 0) >= 1
+                );
+                return (
+                  <button
+                    type="button"
+                    disabled={counterLimitReached}
+                    onClick={() => openCounterTradeModal()}
+                    title={
+                      counterLimitReached
+                        ? 'Ліміт: 1 зустрічна пропозиція за хід уже використана'
+                        : 'Змінити умови та надіслати зустрічну пропозицію'
+                    }
+                    className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 disabled:opacity-35 text-slate-950 font-extrabold py-2.5 sm:py-2 px-2 rounded-lg transition"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 shrink-0" /> Зустрічна
+                  </button>
+                );
+              })()}
               <button
                 type="button"
                 onClick={() =>
@@ -872,9 +885,18 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                     </button>
                     <button
                       type="button"
+                      disabled={Boolean(
+                        game.settings.limitTradesPerTurn &&
+                          (game.tradeOffersThisTurn ?? 0) >= 1
+                      )}
                       onClick={() => openTradeModal()}
-                      title="Запропонувати терміновий обмін іншому гравцю"
-                      className="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold px-2.5 py-2.5 sm:py-2 rounded-lg transition"
+                      title={
+                        game.settings.limitTradesPerTurn &&
+                        (game.tradeOffersThisTurn ?? 0) >= 1
+                          ? 'Ліміт: 1 пропозиція обміну за хід уже використана'
+                          : 'Запропонувати терміновий обмін іншому гравцю'
+                      }
+                      className="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-sky-300 border border-slate-700 font-bold px-2.5 py-2.5 sm:py-2 rounded-lg transition"
                     >
                       <Handshake className="w-3.5 h-3.5" /> Обмін
                     </button>

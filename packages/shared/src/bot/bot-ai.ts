@@ -200,6 +200,12 @@ function tryBuildBotCounterOffer(
   threshold: number
 ): GameAction | null {
   // Limit counter-offer rounds to avoid endless negotiation loops
+  if (
+    state.settings.limitTradesPerTurn &&
+    (state.counterOffersThisTurn ?? 0) >= 1
+  ) {
+    return null;
+  }
   if ((trade.counterCount ?? 0) >= 2) return null;
 
   const partner = state.players.find(
@@ -294,6 +300,12 @@ function tryProposeSmartBotTrade(
   bot: Player
 ): GameAction | null {
   // Propose at most one trade per turn to prevent infinite trade loops
+  if (
+    state.settings.limitTradesPerTurn &&
+    (state.tradeOffersThisTurn ?? 0) >= 1
+  ) {
+    return null;
+  }
   const alreadyTradedThisTurn = state.logs.some(
     (l) => l.turn === state.turnNumber && l.type === 'trade'
   );

@@ -445,6 +445,9 @@ export function isTradableProperty(
   const cell = getCellConfig(board, cellId);
   const prop = state.properties[cellId];
   if (!prop || prop.ownerId !== ownerId) return false;
+  if (prop.isMortgaged && state.settings.allowTradeMortgaged === false) {
+    return false;
+  }
   if (cell.group && groupHasAnyBuildings(state, board, cell.group)) {
     return false;
   }

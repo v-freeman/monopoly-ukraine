@@ -54,7 +54,7 @@ function getSpecialIcon(type: CellConfig['type'], cellId: number): string {
   }
 }
 
-export const BoardCell: React.FC<BoardCellProps> = ({
+const BoardCellInner: React.FC<BoardCellProps> = ({
   cell,
   propState,
   owner,
@@ -252,18 +252,24 @@ export const BoardCell: React.FC<BoardCellProps> = ({
         </div>
       )}
 
-      {/* Owner Indicator Strip + Bottom-Left 3D Owner Badge */}
+      {/* Owner Indicator Strip + Lightweight Mobile Dot / Desktop 3D Owner Badge */}
       {owner && (
         <>
           <span
             className="absolute bottom-0 left-0 right-0 h-[3px] sm:h-[5px] opacity-95"
             style={{ backgroundColor: owner.color }}
           />
+          <span
+            className={`sm:hidden absolute bottom-0.5 left-0.5 z-20 w-2.5 h-2.5 rounded-full border border-slate-950/90 pointer-events-none ${
+              isMortgaged ? 'opacity-50' : ''
+            }`}
+            style={{ backgroundColor: owner.color }}
+          />
           <PlayerToken3D
             avatar={owner.avatar}
             color={owner.color}
             variant="badge"
-            className={`absolute bottom-0.5 left-0.5 sm:bottom-1 sm:left-1 z-20 w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 lg:w-[28px] lg:h-[28px] pointer-events-none ${
+            className={`hidden sm:inline-flex absolute bottom-1 left-1 z-20 w-5 h-5 md:w-6 md:h-6 lg:w-[28px] lg:h-[28px] pointer-events-none ${
               isMortgaged ? 'opacity-65' : ''
             }`}
           />
@@ -360,3 +366,37 @@ export const BoardCell: React.FC<BoardCellProps> = ({
     </button>
   );
 };
+
+export const BoardCell = React.memo(BoardCellInner, (prev, next) => {
+  if (
+    prev.cell.id !== next.cell.id ||
+    prev.groupHighlight !== next.groupHighlight ||
+    prev.boardTheme !== next.boardTheme ||
+    prev.isSelected !== next.isSelected ||
+    prev.isMissingTarget !== next.isMissingTarget ||
+    prev.isSteppingHere !== next.isSteppingHere ||
+    prev.isAuctionTarget !== next.isAuctionTarget ||
+    prev.onSelect !== next.onSelect ||
+    prev.propState?.ownerId !== next.propState?.ownerId ||
+    prev.propState?.houses !== next.propState?.houses ||
+    prev.propState?.isMortgaged !== next.propState?.isMortgaged ||
+    prev.owner?.id !== next.owner?.id ||
+    prev.owner?.color !== next.owner?.color ||
+    prev.owner?.avatar !== next.owner?.avatar ||
+    prev.rentHeatmap?.amount !== next.rentHeatmap?.amount ||
+    prev.rentHeatmap?.label !== next.rentHeatmap?.label ||
+    prev.playersHere.length !== next.playersHere.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < prev.playersHere.length; i++) {
+    if (
+      prev.playersHere[i].id !== next.playersHere[i].id ||
+      prev.playersHere[i].color !== next.playersHere[i].color ||
+      prev.playersHere[i].avatar !== next.playersHere[i].avatar
+    ) {
+      return false;
+    }
+  }
+  return true;
+});

@@ -461,6 +461,42 @@ export const OnlineLobbyScreen: React.FC = () => {
                   />
                 </label>
 
+                <label className="sm:col-span-2 flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                  <span>🤝 Ліміт обміну (1 пропозиція + 1 зустрічна за хід)</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isHost}
+                    checked={Boolean(onlineLobby.settings.limitTradesPerTurn)}
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        limitTradesPerTurn: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-amber-400 shrink-0"
+                  />
+                </label>
+
+                <div className="sm:col-span-2 flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                  <span>🔒 Обмін/продаж закладених міст</span>
+                  <select
+                    disabled={!isHost}
+                    value={
+                      onlineLobby.settings.allowTradeMortgaged === false
+                        ? 'forbid'
+                        : 'allow'
+                    }
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        allowTradeMortgaged: e.target.value === 'allow',
+                      })
+                    }
+                    className="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-bold text-amber-300 disabled:opacity-70"
+                  >
+                    <option value="allow">Дозволено</option>
+                    <option value="forbid">Заборонено</option>
+                  </select>
+                </div>
+
                 <div className="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
                   <span>💰 Капітал</span>
                   <select

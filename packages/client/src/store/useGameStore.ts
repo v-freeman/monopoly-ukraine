@@ -26,6 +26,27 @@ import {
 const STORAGE_KEY = 'monopoly_ukraine_saved_game_v1';
 const ONLINE_ROOM_KEY = 'monopoly_ukraine_online_room_v1';
 const THEME_STORAGE_KEY = 'monopoly_ukraine_board_theme_v1';
+const PLAYER_ANIM_SPEED_KEY = 'monopoly_ukraine_player_anim_speed_v1';
+
+function loadPlayerAnimSpeed(): number {
+  try {
+    const raw = localStorage.getItem(PLAYER_ANIM_SPEED_KEY);
+    if (raw === null) return 145;
+    const num = Number(raw);
+    if (num === 0 || num === 75 || num === 145 || num === 220) return num;
+    return 145;
+  } catch {
+    return 145;
+  }
+}
+
+function persistPlayerAnimSpeed(ms: number): void {
+  try {
+    localStorage.setItem(PLAYER_ANIM_SPEED_KEY, String(ms));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export type BoardTheme = 'dark' | 'classic' | 'light';
 
@@ -92,12 +113,48 @@ function loadSavedGame(): GameState | null {
   }
 }
 
+let persistTimerId: number | null = null;
+let pendingPersistState: GameState | null = null;
+
+function flushPersistGame(): void {
+  if (persistTimerId !== null) {
+    window.clearTimeout(persistTimerId);
+    persistTimerId = null;
+  }
+  if (pendingPersistState && pendingPersistState.mode === 'LOCAL') {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(pendingPersistState));
+    } catch {
+      // Ignore storage quota errors
+    }
+    pendingPersistState = null;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPersistGame);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushPersistGame();
+    }
+  });
+}
+
 function persistGame(state: GameState | null): void {
   try {
     if (!state) {
+      if (persistTimerId !== null) {
+        window.clearTimeout(persistTimerId);
+        persistTimerId = null;
+      }
+      pendingPersistState = null;
       localStorage.removeItem(STORAGE_KEY);
     } else if (state.mode === 'LOCAL') {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      pendingPersistState = state;
+      if (persistTimerId !== null) {
+        window.clearTimeout(persistTimerId);
+      }
+      persistTimerId = window.setTimeout(flushPersistGame, 450);
     }
   } catch {
     // Ignore storage quota errors
@@ -216,6 +273,7 @@ interface GameStore {
   showRentHeatmap: boolean;
   boardTheme: BoardTheme;
   botSpeedMs: number;
+  playerAnimSpeedMs: number;
 
   // Online Multiplayer State (Socket.io or PHP Hosting)
   onlineTransport: OnlineTransportMode | null;
@@ -290,6 +348,7 @@ interface GameStore {
   toggleRentHeatmap: () => void;
   cycleBoardTheme: () => void;
   setBotSpeed: (ms: number) => void;
+  setPlayerAnimSpeed: (ms: number) => void;
 }
 
 let listenersAttached = false;
@@ -310,29 +369,35 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       if (path.length >= 2 && roller) {
         const stepsCount = path.length - 1;
-        const { botSpeedMs } = get();
-        const baseStepMs = roller.isBot
-          ? botSpeedMs <= 350
-            ? 80
-            : botSpeedMs <= 700
-              ? 115
-              : 140
-          : 145;
-        const stepDurationMs =
-          stepsCount === 1
-            ? 340
-            : Math.max(
-                60,
-                Math.min(baseStepMs, Math.floor(1800 / stepsCount))
-              );
+        const { botSpeedMs, playerAnimSpeedMs } = get();
 
-        nextMovingToken = {
-          playerId: roller.id,
-          path,
-          stepIndex: 0,
-          stepDurationMs,
-        };
-        nextSelectedCell = path[0];
+        if (!roller.isBot && playerAnimSpeedMs === 0) {
+          nextMovingToken = null;
+          nextSelectedCell = path[path.length - 1];
+        } else {
+          const baseStepMs = roller.isBot
+            ? botSpeedMs <= 350
+              ? 80
+              : botSpeedMs <= 700
+                ? 115
+                : 140
+            : playerAnimSpeedMs;
+          const stepDurationMs =
+            stepsCount === 1
+              ? Math.round(baseStepMs * 2.2)
+              : Math.max(
+                  45,
+                  Math.min(baseStepMs, Math.floor((baseStepMs * 12) / stepsCount))
+                );
+
+          nextMovingToken = {
+            playerId: roller.id,
+            path,
+            stepIndex: 0,
+            stepDurationMs,
+          };
+          nextSelectedCell = path[0];
+        }
       } else {
         nextMovingToken = null;
         if (next.phase === 'DEBT_RESOLUTION') {
@@ -523,6 +588,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     showRentHeatmap: false,
     boardTheme: loadBoardTheme(),
     botSpeedMs: 650,
+    playerAnimSpeedMs: loadPlayerAnimSpeed(),
 
     onlineTransport: null,
     phpRoomVersion: 0,
@@ -1425,5 +1491,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       }),
 
     setBotSpeed: (ms) => set({ botSpeedMs: ms }),
+
+    setPlayerAnimSpeed: (ms) => {
+      persistPlayerAnimSpeed(ms);
+      set({ playerAnimSpeedMs: ms });
+    },
   };
 });

@@ -809,7 +809,7 @@ const FigurineOnPedestal: React.FC<{
   }
 };
 
-export const PlayerToken3D: React.FC<PlayerToken3DProps> = ({
+const PlayerToken3DInner: React.FC<PlayerToken3DProps> = ({
   avatar,
   color,
   variant = 'pawn',
@@ -985,3 +985,5 @@ export const PlayerToken3D: React.FC<PlayerToken3DProps> = ({
     </span>
   );
 };
+
+export const PlayerToken3D = React.memo(PlayerToken3DInner);

@@ -48,6 +48,8 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   turnTimerSeconds: 0,
   seasonalEvents: false,
   gameTimeLimitMinutes: 0,
+  limitTradesPerTurn: false,
+  allowTradeMortgaged: true,
 };
 
 const SEASONAL_EVENTS_POOL: {
@@ -259,6 +261,8 @@ export function createInitialGameState(
     bankHousesLeft: 32,
     bankHotelsLeft: 12,
     builtCellIdsThisTurn: [],
+    tradeOffersThisTurn: 0,
+    counterOffersThisTurn: 0,
     players,
     properties,
     decks: {
@@ -398,6 +402,8 @@ function advanceToNextPlayer(state: GameState, board: BoardConfig): void {
   state.doublesStreak = 0;
   state.canRollAgain = false;
   state.builtCellIdsThisTurn = [];
+  state.tradeOffersThisTurn = 0;
+  state.counterOffersThisTurn = 0;
   state.lastCard = null;
   state.activeAuction = null;
   state.activeTrade = null;
@@ -1581,6 +1587,13 @@ export function applyGameAction(
         return prevState;
       }
 
+      if (
+        state.settings.limitTradesPerTurn &&
+        (state.tradeOffersThisTurn ?? 0) >= 1
+      ) {
+        return prevState;
+      }
+
       const {
         toPlayerId,
         offerCash,
@@ -1646,6 +1659,7 @@ export function applyGameAction(
       };
 
       state.activeTrade = trade;
+      state.tradeOffersThisTurn = (state.tradeOffersThisTurn ?? 0) + 1;
       state.phase = 'TRADE_OFFER';
       addLog(
         state,
@@ -1661,6 +1675,13 @@ export function applyGameAction(
         state.phase !== 'TRADE_OFFER' ||
         !prevTrade ||
         action.playerId !== prevTrade.toPlayerId
+      ) {
+        return prevState;
+      }
+
+      if (
+        state.settings.limitTradesPerTurn &&
+        (state.counterOffersThisTurn ?? 0) >= 1
       ) {
         return prevState;
       }
@@ -1738,6 +1759,7 @@ export function applyGameAction(
       };
 
       state.activeTrade = counterTrade;
+      state.counterOffersThisTurn = (state.counterOffersThisTurn ?? 0) + 1;
       state.phase = 'TRADE_OFFER';
       addLog(
         state,

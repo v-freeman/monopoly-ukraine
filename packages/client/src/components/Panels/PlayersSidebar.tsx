@@ -52,17 +52,15 @@ function getCellTypePrefix(cell: CellConfig): string {
 }
 
 export const PlayersSidebar: React.FC = () => {
-  const {
-    game,
-    myPlayerId,
-    onlineLobby,
-    selectedCellId,
-    balanceDeltas,
-    selectCell,
-    setHighlightedCellIds,
-    openTradeModal,
-    toggleHostBotTakeover,
-  } = useGameStore();
+  const game = useGameStore((s) => s.game);
+  const myPlayerId = useGameStore((s) => s.myPlayerId);
+  const onlineLobby = useGameStore((s) => s.onlineLobby);
+  const selectedCellId = useGameStore((s) => s.selectedCellId);
+  const balanceDeltas = useGameStore((s) => s.balanceDeltas);
+  const selectCell = useGameStore((s) => s.selectCell);
+  const setHighlightedCellIds = useGameStore((s) => s.setHighlightedCellIds);
+  const openTradeModal = useGameStore((s) => s.openTradeModal);
+  const toggleHostBotTakeover = useGameStore((s) => s.toggleHostBotTakeover);
   const [activeTab, setActiveTab] = useState<'players' | 'unowned' | 'logs'>(
     'players'
   );
@@ -74,9 +72,13 @@ export const PlayersSidebar: React.FC = () => {
   if (!game) return null;
 
   const currentPlayer = game.players[game.turnIndex];
+  const tradeLimitReached = Boolean(
+    game.settings.limitTradesPerTurn && (game.tradeOffersThisTurn ?? 0) >= 1
+  );
   const canInitiateTrade =
     canControlPlayer(game, myPlayerId, currentPlayer) &&
-    (game.phase === 'MANAGEMENT' || game.phase === 'DEBT_RESOLUTION');
+    (game.phase === 'MANAGEMENT' || game.phase === 'DEBT_RESOLUTION') &&
+    !tradeLimitReached;
   const isAmHost =
     game.mode === 'ONLINE' &&
     Boolean(myPlayerId && onlineLobby?.hostPlayerId === myPlayerId);

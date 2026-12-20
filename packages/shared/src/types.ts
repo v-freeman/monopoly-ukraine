@@ -91,6 +91,10 @@ export interface GameSettings {
   seasonalEvents?: boolean;
   /** Optional match time limit in minutes (0 = unlimited) */
   gameTimeLimitMinutes?: number;
+  /** Limit trading to at most 1 trade proposal and 1 counter-offer per turn */
+  limitTradesPerTurn?: boolean;
+  /** Whether mortgaged properties can be traded/sold to other players (default true) */
+  allowTradeMortgaged?: boolean;
 }
 
 export type SeasonalEventId =
@@ -245,6 +249,10 @@ export interface GameState {
   bankHotelsLeft: number;
   /** Cell IDs where the active player has already built a house/hotel during the current turn */
   builtCellIdsThisTurn?: number[];
+  /** Number of trade proposals initiated during the current turn */
+  tradeOffersThisTurn?: number;
+  /** Number of counter-offers sent during the current turn */
+  counterOffersThisTurn?: number;
   players: Player[];
   properties: Record<number, PropertyState>;
   decks: {

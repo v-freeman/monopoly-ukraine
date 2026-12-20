@@ -94,6 +94,70 @@ const MovingTokenOverlay: React.FC<MovingTokenOverlayProps> = ({
   );
 };
 
+const ReactionsOverlay: React.FC = () => {
+  const reactions = useGameStore((s) => s.game?.reactions);
+  const players = useGameStore((s) => s.game?.players);
+  const [nowTs, setNowTs] = useState(() => Date.now());
+
+  const latestReaction =
+    reactions && reactions.length > 0
+      ? reactions[reactions.length - 1]
+      : undefined;
+
+  useEffect(() => {
+    if (!latestReaction) return;
+    const now = Date.now();
+    setNowTs(now);
+    const remaining = 4500 - (now - latestReaction.timestamp);
+    if (remaining <= 0) return;
+
+    const timer = window.setTimeout(() => setNowTs(Date.now()), remaining + 60);
+    return () => window.clearTimeout(timer);
+  }, [latestReaction?.id, latestReaction?.timestamp]);
+
+  if (!reactions || reactions.length === 0 || !players) return null;
+
+  const recentReactions = reactions.filter((r) => nowTs - r.timestamp < 4500);
+  if (recentReactions.length === 0) return null;
+
+  return (
+    <div className="pointer-events-none absolute top-[14%] left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 max-w-[72%]">
+      {recentReactions.slice(-3).map((react) => {
+        const sender = players.find((p) => p.id === react.playerId);
+        if (!sender) return null;
+        return (
+          <div
+            key={react.id}
+            style={{ borderColor: sender.color }}
+            className="inline-flex items-center gap-2 bg-slate-950/92 border-2 px-3 py-1.5 rounded-full shadow-2xl text-xs sm:text-sm"
+          >
+            <PlayerToken3D
+              avatar={sender.avatar}
+              color={sender.color}
+              variant="pawn"
+              className="w-5 h-5 shrink-0"
+            />
+            <span
+              className="font-extrabold truncate max-w-[110px]"
+              style={{ color: sender.color }}
+            >
+              {sender.name}
+            </span>
+            <span className="text-base sm:text-lg leading-none">
+              {react.emoji}
+            </span>
+            {react.text && (
+              <span className="font-bold text-white whitespace-nowrap">
+                {react.text}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 export const BoardGrid: React.FC = () => {
   const game = useGameStore((s) => s.game);
   const selectedCellId = useGameStore((s) => s.selectedCellId);
@@ -103,18 +167,6 @@ export const BoardGrid: React.FC = () => {
   const boardTheme = useGameStore((s) => s.boardTheme);
   const selectCell = useGameStore((s) => s.selectCell);
   const boardRef = useRef<HTMLDivElement>(null);
-  const [nowTs, setNowTs] = useState(() => Date.now());
-
-  const recentReactions = (game?.reactions ?? []).filter(
-    (r) => nowTs - r.timestamp < 4500
-  );
-
-  useEffect(() => {
-    if (!game?.reactions || game.reactions.length === 0) return;
-    setNowTs(Date.now());
-    const timer = window.setInterval(() => setNowTs(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, [game?.reactions?.length, game?.reactions?.[game.reactions.length - 1]?.id]);
 
   if (!game) return null;
 
@@ -265,42 +317,7 @@ export const BoardGrid: React.FC = () => {
         )}
 
         {/* Floating Quick Reactions & Phrases Overlay */}
-        {recentReactions.length > 0 && (
-          <div className="pointer-events-none absolute top-[14%] left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 max-w-[72%]">
-            {recentReactions.slice(-3).map((react) => {
-              const sender = game.players.find((p) => p.id === react.playerId);
-              if (!sender) return null;
-              return (
-                <div
-                  key={react.id}
-                  style={{ borderColor: sender.color }}
-                  className="inline-flex items-center gap-2 bg-slate-950/92 border-2 px-3 py-1.5 rounded-full shadow-2xl backdrop-blur-sm text-xs sm:text-sm"
-                >
-                  <PlayerToken3D
-                    avatar={sender.avatar}
-                    color={sender.color}
-                    variant="pawn"
-                    className="w-5 h-5 shrink-0"
-                  />
-                  <span
-                    className="font-extrabold truncate max-w-[110px]"
-                    style={{ color: sender.color }}
-                  >
-                    {sender.name}
-                  </span>
-                  <span className="text-base sm:text-lg leading-none">
-                    {react.emoji}
-                  </span>
-                  {react.text && (
-                    <span className="font-bold text-white whitespace-nowrap">
-                      {react.text}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <ReactionsOverlay />
       </div>
     </div>
   );

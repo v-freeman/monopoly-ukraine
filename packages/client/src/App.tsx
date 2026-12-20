@@ -10,6 +10,7 @@ import {
   Palette,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { useGameStore } from './store/useGameStore';
 import { useBotRunner } from './hooks/useBotRunner';
@@ -31,6 +32,28 @@ import { HotkeysModal } from './components/Modals/HotkeysModal';
 import { PlayerToken3D } from './components/Common/PlayerToken3D';
 import { ReactionsBar } from './components/Common/ReactionsBar';
 
+const MatchTimerBadge: React.FC = () => {
+  const matchSecondsLeft = useMatchTimer();
+  if (matchSecondsLeft === null) return null;
+  const m = Math.floor(matchSecondsLeft / 60);
+  const s = matchSecondsLeft % 60;
+  const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+  return (
+    <span
+      title="Залишок часу партії (при 00:00 перемагає найбагатший)"
+      className={`inline-flex items-center gap-1 text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-md border tabular-nums ${
+        matchSecondsLeft <= 120
+          ? 'bg-rose-950/90 text-rose-300 border-rose-500/70 animate-pulse'
+          : 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+      }`}
+    >
+      <Clock className="w-3 h-3" />
+      {formatted}
+    </span>
+  );
+};
+
 export const App: React.FC = () => {
   useTokenMovement();
   useOnlinePoller();
@@ -38,39 +61,32 @@ export const App: React.FC = () => {
   useTurnTimer();
   useBotRunner();
   useHotkeys();
-  const matchSecondsLeft = useMatchTimer();
 
-  const {
-    game,
-    onlineLobby,
-    balanceDeltas,
-    exitToMenu,
-    soundEnabled,
-    soundVolume,
-    toggleSound,
-    setSoundVolume,
-    showRentHeatmap,
-    toggleRentHeatmap,
-    boardTheme,
-    cycleBoardTheme,
-    botSpeedMs,
-    setBotSpeed,
-    exportGameJson,
-    openRulesModal,
-    openHotkeysModal,
-  } = useGameStore();
+  const game = useGameStore((s) => s.game);
+  const onlineLobby = useGameStore((s) => s.onlineLobby);
+  const balanceDeltas = useGameStore((s) => s.balanceDeltas);
+  const exitToMenu = useGameStore((s) => s.exitToMenu);
+  const soundEnabled = useGameStore((s) => s.soundEnabled);
+  const soundVolume = useGameStore((s) => s.soundVolume);
+  const toggleSound = useGameStore((s) => s.toggleSound);
+  const setSoundVolume = useGameStore((s) => s.setSoundVolume);
+  const showRentHeatmap = useGameStore((s) => s.showRentHeatmap);
+  const toggleRentHeatmap = useGameStore((s) => s.toggleRentHeatmap);
+  const boardTheme = useGameStore((s) => s.boardTheme);
+  const cycleBoardTheme = useGameStore((s) => s.cycleBoardTheme);
+  const botSpeedMs = useGameStore((s) => s.botSpeedMs);
+  const setBotSpeed = useGameStore((s) => s.setBotSpeed);
+  const playerAnimSpeedMs = useGameStore((s) => s.playerAnimSpeedMs);
+  const setPlayerAnimSpeed = useGameStore((s) => s.setPlayerAnimSpeed);
+  const exportGameJson = useGameStore((s) => s.exportGameJson);
+  const openRulesModal = useGameStore((s) => s.openRulesModal);
+  const openHotkeysModal = useGameStore((s) => s.openHotkeysModal);
 
   const themeLabels = {
     dark: 'Темна',
     classic: 'Класика',
     light: 'Світла',
   } as const;
-
-  const formatCountdown = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
 
   if (!game) {
     return (
@@ -111,19 +127,7 @@ export const App: React.FC = () => {
             <span className="text-xs font-semibold text-slate-400">
               • Хід {game.turnNumber}
             </span>
-            {matchSecondsLeft !== null && (
-              <span
-                title="Залишок часу партії (при 00:00 перемагає найбагатший)"
-                className={`inline-flex items-center gap-1 text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-md border tabular-nums ${
-                  matchSecondsLeft <= 120
-                    ? 'bg-rose-950/90 text-rose-300 border-rose-500/70 animate-pulse'
-                    : 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
-                }`}
-              >
-                <Clock className="w-3 h-3" />
-                {formatCountdown(matchSecondsLeft)}
-              </span>
-            )}
+            <MatchTimerBadge />
             {game.mode === 'ONLINE' && (
               <span className="hidden sm:inline-block text-[11px] font-mono font-bold bg-sky-950 text-sky-300 border border-sky-700/60 px-2 py-0.5 rounded-md">
                 🌐 #{game.roomId}
@@ -150,6 +154,30 @@ export const App: React.FC = () => {
               </option>
               <option value={300} className="bg-slate-900">
                 Боти: Швидко
+              </option>
+            </select>
+          </div>
+
+          {/* Player Animation Speed Selector */}
+          <div className="hidden md:flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs">
+            <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <select
+              value={playerAnimSpeedMs}
+              onChange={(e) => setPlayerAnimSpeed(Number(e.target.value))}
+              className="bg-transparent font-semibold text-slate-200 focus:outline-none"
+              title="Швидкість анімації руху гравців"
+            >
+              <option value={220} className="bg-slate-900">
+                Хід: Спокійно
+              </option>
+              <option value={145} className="bg-slate-900">
+                Хід: Нормально
+              </option>
+              <option value={75} className="bg-slate-900">
+                Хід: Швидко
+              </option>
+              <option value={0} className="bg-slate-900">
+                Хід: Миттєво
               </option>
             </select>
           </div>

@@ -626,4 +626,142 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     state = applyGameAction(state, { type: 'END_TURN', playerId: 'p-1' });
     expect(state.stats?.netWorthHistory.length).toBe(2);
   });
+
+  it('enforces limitTradesPerTurn (1 trade proposal + 1 counter-offer per turn)', () => {
+    let state = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { limitTradesPerTurn: true },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    state.phase = 'MANAGEMENT';
+    state.properties[1].ownerId = 'p-1';
+    state.properties[3].ownerId = 'p-2';
+
+    // 1st PROPOSE_TRADE succeeds
+    state = applyGameAction(state, {
+      type: 'PROPOSE_TRADE',
+      playerId: 'p-1',
+      offer: {
+        toPlayerId: 'p-2',
+        offerCash: 10,
+        requestCash: 0,
+        offerPropertyIds: [1],
+        requestPropertyIds: [3],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(state.phase).toBe('TRADE_OFFER');
+    expect(state.tradeOffersThisTurn).toBe(1);
+
+    // 1st COUNTER_TRADE succeeds
+    state = applyGameAction(state, {
+      type: 'COUNTER_TRADE',
+      playerId: 'p-2',
+      offer: {
+        toPlayerId: 'p-1',
+        offerCash: 0,
+        requestCash: 50,
+        offerPropertyIds: [3],
+        requestPropertyIds: [1],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(state.counterOffersThisTurn).toBe(1);
+    expect(state.activeTrade?.fromPlayerId).toBe('p-2');
+
+    // 2nd COUNTER_TRADE in same turn is blocked
+    const afterSecondCounter = applyGameAction(state, {
+      type: 'COUNTER_TRADE',
+      playerId: 'p-1',
+      offer: {
+        toPlayerId: 'p-2',
+        offerCash: 30,
+        requestCash: 0,
+        offerPropertyIds: [1],
+        requestPropertyIds: [3],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(afterSecondCounter.counterOffersThisTurn).toBe(1);
+    expect(afterSecondCounter.activeTrade?.fromPlayerId).toBe('p-2');
+
+    // Reject trade -> back to MANAGEMENT, 2nd PROPOSE_TRADE in same turn is blocked
+    state = applyGameAction(state, { type: 'REJECT_TRADE', playerId: 'p-1' });
+    expect(state.phase).toBe('MANAGEMENT');
+    const afterSecondPropose = applyGameAction(state, {
+      type: 'PROPOSE_TRADE',
+      playerId: 'p-1',
+      offer: {
+        toPlayerId: 'p-2',
+        offerCash: 20,
+        requestCash: 0,
+        offerPropertyIds: [1],
+        requestPropertyIds: [3],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(afterSecondPropose.phase).toBe('MANAGEMENT');
+    expect(afterSecondPropose.activeTrade).toBeNull();
+
+    // END_TURN resets trade & counter limits
+    state = applyGameAction(state, { type: 'END_TURN', playerId: 'p-1' });
+    expect(state.tradeOffersThisTurn).toBe(0);
+    expect(state.counterOffersThisTurn).toBe(0);
+  });
+
+  it('respects allowTradeMortgaged setting when trading mortgaged properties', () => {
+    let state = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { allowTradeMortgaged: false },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    state.phase = 'MANAGEMENT';
+    state.properties[1].ownerId = 'p-1';
+    state.properties[1].isMortgaged = true;
+
+    // Blocked when allowTradeMortgaged === false
+    const blocked = applyGameAction(state, {
+      type: 'PROPOSE_TRADE',
+      playerId: 'p-1',
+      offer: {
+        toPlayerId: 'p-2',
+        offerCash: 0,
+        requestCash: 40,
+        offerPropertyIds: [1],
+        requestPropertyIds: [],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(blocked.phase).toBe('MANAGEMENT');
+    expect(blocked.activeTrade).toBeNull();
+
+    // Allowed when allowTradeMortgaged === true
+    state.settings.allowTradeMortgaged = true;
+    const allowed = applyGameAction(state, {
+      type: 'PROPOSE_TRADE',
+      playerId: 'p-1',
+      offer: {
+        toPlayerId: 'p-2',
+        offerCash: 0,
+        requestCash: 40,
+        offerPropertyIds: [1],
+        requestPropertyIds: [],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(allowed.phase).toBe('TRADE_OFFER');
+    expect(allowed.activeTrade?.offerPropertyIds).toEqual([1]);
+  });
 });

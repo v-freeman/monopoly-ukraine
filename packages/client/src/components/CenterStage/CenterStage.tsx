@@ -339,12 +339,23 @@ export const CenterStage: React.FC = () => {
               </div>
             )}
 
-            {game.phase === 'MANAGEMENT' && (
+            {game.phase === 'MANAGEMENT' && (() => {
+              const tradeLimitReached = Boolean(
+                game.settings.limitTradesPerTurn &&
+                  (game.tradeOffersThisTurn ?? 0) >= 1
+              );
+              return (
               <div className="w-full md:w-[80%] mx-auto grid grid-cols-2 gap-1.5 md:gap-2.5">
                 <button
                   type="button"
+                  disabled={tradeLimitReached}
                   onClick={() => openTradeModal()}
-                  className="w-full inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl transition"
+                  title={
+                    tradeLimitReached
+                      ? 'Ліміт: 1 пропозиція обміну за хід уже використана'
+                      : 'Запропонувати обмін іншому гравцю'
+                  }
+                  className="w-full inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-sky-300 border border-slate-700 font-bold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl transition"
                 >
                   <Handshake className="w-3.5 h-3.5 md:w-4 md:h-4" /> Обмін
                 </button>
@@ -364,7 +375,8 @@ export const CenterStage: React.FC = () => {
                   </kbd>
                 </button>
               </div>
-            )}
+              );
+            })()}
           </div>
         ) : (
           <div className="text-center text-[11px] md:text-xs font-semibold text-sky-300 py-1 animate-pulse">

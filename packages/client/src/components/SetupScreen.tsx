@@ -154,7 +154,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                <span>Українське видання • Онлайн + PWA • v1.7</span>
+                <span>Українське видання • Онлайн + PWA • v1.7.1</span>
                 <span className="text-amber-200 normal-case tracking-normal font-extrabold">
                   • by v-freeman
                 </span>
@@ -508,6 +508,44 @@ export const SetupScreen: React.FC = () => {
                       className="w-4 h-4 accent-amber-400"
                     />
                   </label>
+
+                  <label className="sm:col-span-2 flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer">
+                    <span>
+                      🤝 Ліміт обміну (1 пропозиція + 1 зустрічна за хід)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.limitTradesPerTurn)}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          limitTradesPerTurn: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 accent-amber-400 shrink-0"
+                    />
+                  </label>
+
+                  <div className="sm:col-span-2 flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800">
+                    <span>🔒 Обмін/продаж закладених міст</span>
+                    <select
+                      value={
+                        settings.allowTradeMortgaged === false
+                          ? 'forbid'
+                          : 'allow'
+                      }
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          allowTradeMortgaged: e.target.value === 'allow',
+                        })
+                      }
+                      className="bg-slate-800 border border-slate-700 rounded px-2 py-0.5 text-xs font-bold text-amber-300"
+                    >
+                      <option value="allow">Дозволено</option>
+                      <option value="forbid">Заборонено</option>
+                    </select>
+                  </div>
 
                   <div className="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800">
                     <span>💰 Стартовий капітал</span>
