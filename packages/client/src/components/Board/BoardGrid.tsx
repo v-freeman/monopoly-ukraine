@@ -154,6 +154,34 @@ export const BoardGrid: React.FC = () => {
               ) {
                 groupHighlight = 'near';
               }
+            } else if (cell.type === 'UTILITY' && owner) {
+              const utilityCells = UKRAINE_BOARD.cells.filter(
+                (c) => c.type === 'UTILITY'
+              );
+              const ownedUtilities = utilityCells.filter(
+                (uc) => game.properties[uc.id]?.ownerId === owner.id
+              ).length;
+              if (
+                utilityCells.length > 0 &&
+                ownedUtilities === utilityCells.length
+              ) {
+                groupHighlight = 'monopoly';
+              }
+            } else if (cell.type === 'RAILROAD' && owner) {
+              const railroadCells = UKRAINE_BOARD.cells.filter(
+                (c) => c.type === 'RAILROAD'
+              );
+              const ownedRailroads = railroadCells.filter(
+                (rc) => game.properties[rc.id]?.ownerId === owner.id
+              ).length;
+              if (
+                railroadCells.length > 0 &&
+                ownedRailroads === railroadCells.length
+              ) {
+                groupHighlight = 'monopoly';
+              } else if (ownedRailroads >= 2) {
+                groupHighlight = 'near';
+              }
             }
 
             return (

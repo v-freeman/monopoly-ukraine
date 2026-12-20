@@ -51,73 +51,6 @@ export const CenterStage: React.FC = () => {
       style={{ gridRow: '2 / 11', gridColumn: '2 / 11' }}
       className="bg-gradient-to-b from-slate-950/95 via-slate-900/95 to-slate-950/95 border border-slate-800 m-0.5 sm:m-1 rounded-xl flex flex-col justify-between p-2 sm:p-4 overflow-y-auto"
     >
-      {/* Top Row: Turn Status + Desktop Dice */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-1.5 md:pb-2.5">
-        <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
-          <PlayerToken3D
-            avatar={currentPlayer.avatar}
-            color={currentPlayer.color}
-            variant="pawn"
-            className="w-8 h-8 md:w-12 md:h-12 shrink-0"
-          />
-          <div className="truncate">
-            <div className="text-xs md:text-base font-extrabold text-white truncate">
-              {currentPlayer.name}
-              {currentPlayer.isBot && (
-                <span className="ml-1.5 text-[10px] font-semibold text-sky-300 bg-sky-950 px-1.5 py-0.5 rounded">
-                  БОТ
-                </span>
-              )}
-            </div>
-            <div className="relative text-[11px] md:text-sm font-bold text-emerald-400 flex items-center gap-1.5">
-              <span>{currentPlayer.balance} ₴</span>
-              {balanceDeltas
-                .filter((d) => d.playerId === currentPlayer.id)
-                .map((d) => (
-                  <span
-                    key={d.id}
-                    className={`animate-money-badge pointer-events-none text-[10px] md:text-xs font-extrabold px-1.5 py-0.5 rounded-full border shadow-sm ${
-                      d.amount > 0
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
-                        : 'bg-rose-500/20 text-rose-300 border-rose-400/50'
-                    }`}
-                  >
-                    {d.amount > 0 ? `+${d.amount} ₴` : `${d.amount} ₴`}
-                  </span>
-                ))}
-              {currentPlayer.inJail && (
-                <span className="text-amber-400">• У В’язниці</span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Turn Timer + Desktop 3D Dice Display */}
-        <div className="flex items-center gap-2 shrink-0">
-          {turnSecondsLeft !== null && (
-            <div
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-extrabold tabular-nums ${
-                turnSecondsLeft <= 10
-                  ? 'bg-rose-950/90 border-rose-500 text-rose-300 animate-pulse'
-                  : turnSecondsLeft <= 20
-                    ? 'bg-amber-950/80 border-amber-500/70 text-amber-300'
-                    : 'bg-slate-800/90 border-slate-700 text-sky-300'
-              }`}
-              title="Залишок часу на дію"
-            >
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>{turnSecondsLeft}с</span>
-            </div>
-          )}
-
-          {game.lastDice && (
-            <div className="hidden md:flex shrink-0">
-              <Dice3D dice={game.lastDice} rollSeq={diceRollSeq} size="md" />
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* MOBILE Center Hub (< md): Clean 3D Dice + Current Cell Badge (Full Card sits below board!) */}
       <div className="flex md:hidden flex-1 flex-col items-center justify-center gap-2 py-1 text-center">
         {game.lastDice ? (
@@ -185,8 +118,76 @@ export const CenterStage: React.FC = () => {
         <InteractiveStagePanel fullWidth={false} includeCardBanner={true} />
       </div>
 
-      {/* Bottom Row: Primary Turn Controls */}
-      <div className="pt-1.5 md:pt-2 border-t border-slate-800/80 space-y-1">
+      {/* Bottom Section: Turn Status + Desktop Dice right above Primary Turn Controls */}
+      <div className="space-y-1.5 md:space-y-2">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-1.5 md:pt-2.5">
+          <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
+            <PlayerToken3D
+              avatar={currentPlayer.avatar}
+              color={currentPlayer.color}
+              variant="pawn"
+              className="w-8 h-8 md:w-12 md:h-12 shrink-0"
+            />
+            <div className="truncate">
+              <div className="text-xs md:text-base font-extrabold text-white truncate">
+                {currentPlayer.name}
+                {currentPlayer.isBot && (
+                  <span className="ml-1.5 text-[10px] font-semibold text-sky-300 bg-sky-950 px-1.5 py-0.5 rounded">
+                    БОТ
+                  </span>
+                )}
+              </div>
+              <div className="relative text-[11px] md:text-sm font-bold text-emerald-400 flex items-center gap-1.5">
+                <span>{currentPlayer.balance} ₴</span>
+                {balanceDeltas
+                  .filter((d) => d.playerId === currentPlayer.id)
+                  .map((d) => (
+                    <span
+                      key={d.id}
+                      className={`animate-money-badge pointer-events-none text-[10px] md:text-xs font-extrabold px-1.5 py-0.5 rounded-full border shadow-sm ${
+                        d.amount > 0
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+                          : 'bg-rose-500/20 text-rose-300 border-rose-400/50'
+                      }`}
+                    >
+                      {d.amount > 0 ? `+${d.amount} ₴` : `${d.amount} ₴`}
+                    </span>
+                  ))}
+                {currentPlayer.inJail && (
+                  <span className="text-amber-400">• У В’язниці</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Turn Timer + Desktop 3D Dice Display */}
+          <div className="flex items-center gap-2 shrink-0">
+            {turnSecondsLeft !== null && (
+              <div
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-extrabold tabular-nums ${
+                  turnSecondsLeft <= 10
+                    ? 'bg-rose-950/90 border-rose-500 text-rose-300 animate-pulse'
+                    : turnSecondsLeft <= 20
+                      ? 'bg-amber-950/80 border-amber-500/70 text-amber-300'
+                      : 'bg-slate-800/90 border-slate-700 text-sky-300'
+                }`}
+                title="Залишок часу на дію"
+              >
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>{turnSecondsLeft}с</span>
+              </div>
+            )}
+
+            {game.lastDice && (
+              <div className="hidden md:flex shrink-0">
+                <Dice3D dice={game.lastDice} rollSeq={diceRollSeq} size="md" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Row: Primary Turn Controls */}
+        <div className="pt-1.5 md:pt-2 border-t border-slate-800/80 space-y-1">
         {isMoving ? (
           <div className="flex items-center justify-center gap-2 py-1">
             <span className="text-[11px] md:text-sm font-bold text-amber-300 animate-pulse truncate">
@@ -355,6 +356,7 @@ export const CenterStage: React.FC = () => {
             {game.logs[0].text}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

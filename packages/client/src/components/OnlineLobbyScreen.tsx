@@ -229,134 +229,141 @@ export const OnlineLobbyScreen: React.FC = () => {
                   return (
                     <div
                       key={seat.playerId}
-                      className={`rounded-xl p-2.5 border flex flex-wrap sm:flex-nowrap items-center gap-2.5 ${
+                      className={`rounded-xl p-2.5 border space-y-2 ${
                         isMe
                           ? 'bg-slate-800/90 border-sky-500/60'
                           : 'bg-slate-800/50 border-slate-700/70'
                       }`}
                     >
-                      <PlayerToken3D
-                        avatar={seat.avatar}
-                        color={seat.color}
-                        variant="pawn"
-                        className="w-9 h-9 shrink-0"
-                      />
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <PlayerToken3D
+                          avatar={seat.avatar}
+                          color={seat.color}
+                          variant="pawn"
+                          className="w-9 h-9 shrink-0"
+                        />
 
-                      {isMe || canEditBot ? (
-                        <>
-                          {/* Color Picker */}
-                          <div className="flex items-center gap-1">
-                            {PLAYER_COLORS.map((c) => (
-                              <button
-                                key={c}
-                                type="button"
-                                onClick={() =>
-                                  isMe
-                                    ? updateOnlineProfile({ color: c })
-                                    : updateOnlineBot(seat.playerId, {
-                                        color: c,
-                                      })
-                                }
-                                className={`w-4 h-4 rounded-full border border-slate-950/60 transition-transform ${
-                                  seat.color === c
-                                    ? 'ring-2 ring-amber-300 scale-110'
-                                    : 'opacity-50 hover:opacity-90'
-                                }`}
-                                style={{ backgroundColor: c }}
-                              />
-                            ))}
+                        {isMe || canEditBot ? (
+                          <>
+                            {/* Color Picker */}
+                            <div className="flex items-center gap-1 shrink-0">
+                              {PLAYER_COLORS.map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  onClick={() =>
+                                    isMe
+                                      ? updateOnlineProfile({ color: c })
+                                      : updateOnlineBot(seat.playerId, {
+                                          color: c,
+                                        })
+                                  }
+                                  className={`w-4 h-4 rounded-full border border-slate-950/60 transition-transform ${
+                                    seat.color === c
+                                      ? 'ring-2 ring-amber-300 scale-110'
+                                      : 'opacity-50 hover:opacity-90'
+                                  }`}
+                                  style={{ backgroundColor: c }}
+                                />
+                              ))}
+                            </div>
+
+                            {/* Avatar Picker */}
+                            <select
+                              value={seat.avatar}
+                              onChange={(e) =>
+                                isMe
+                                  ? updateOnlineProfile({
+                                      avatar: e.target.value,
+                                    })
+                                  : updateOnlineBot(seat.playerId, {
+                                      avatar: e.target.value,
+                                    })
+                              }
+                              className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs shrink-0"
+                            >
+                              {AVATAR_OPTIONS.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  {a.emoji} {a.label}
+                                </option>
+                              ))}
+                            </select>
+
+                            {/* Name Input */}
+                            <input
+                              type="text"
+                              value={seat.name}
+                              maxLength={18}
+                              onChange={(e) =>
+                                isMe
+                                  ? updateOnlineProfile({ name: e.target.value })
+                                  : updateOnlineBot(seat.playerId, {
+                                      name: e.target.value,
+                                    })
+                              }
+                              className="flex-1 min-w-[105px] bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-semibold focus:outline-none focus:border-sky-500"
+                            />
+                          </>
+                        ) : (
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
+                              <span>{seat.name}</span>
+                              {seat.isHost && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">
+                                  <Crown className="w-3 h-3" /> Ведучий
+                                </span>
+                              )}
+                              {seat.isBot && (
+                                <span className="text-[10px] bg-indigo-950 text-indigo-300 px-1.5 py-0.5 rounded">
+                                  🤖 Бот
+                                </span>
+                              )}
+                              {!seat.isBot && !seat.isConnected && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] bg-rose-950 text-rose-300 px-1.5 py-0.5 rounded">
+                                  <WifiOff className="w-3 h-3" /> Офлайн
+                                </span>
+                              )}
+                            </div>
                           </div>
+                        )}
 
-                          {/* Avatar Picker */}
-                          <select
-                            value={seat.avatar}
-                            onChange={(e) =>
-                              isMe
-                                ? updateOnlineProfile({
-                                    avatar: e.target.value,
-                                  })
-                                : updateOnlineBot(seat.playerId, {
-                                    avatar: e.target.value,
-                                  })
-                            }
-                            className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"
+                        {isMe && (
+                          <span className="text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                            Ви {seat.isHost ? '• Ведучий' : ''}
+                          </span>
+                        )}
+
+                        {isHost && !seat.isHost && (
+                          <button
+                            type="button"
+                            onClick={() => removeOnlineSeat(seat.playerId)}
+                            className="p-1 text-slate-400 hover:text-rose-400 shrink-0 transition"
+                            title="Видалити місце"
                           >
-                            {AVATAR_OPTIONS.map((a) => (
-                              <option key={a.id} value={a.id}>
-                                {a.emoji} {a.label}
-                              </option>
-                            ))}
-                          </select>
-
-                          {/* Name Input */}
-                          <input
-                            type="text"
-                            value={seat.name}
-                            maxLength={18}
-                            onChange={(e) =>
-                              isMe
-                                ? updateOnlineProfile({ name: e.target.value })
-                                : updateOnlineBot(seat.playerId, {
-                                    name: e.target.value,
-                                  })
-                            }
-                            className="flex-1 min-w-[105px] bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs sm:text-sm font-semibold focus:outline-none focus:border-sky-500"
-                          />
-                        </>
-                      ) : (
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
-                            <span>{seat.name}</span>
-                            {seat.isHost && (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">
-                                <Crown className="w-3 h-3" /> Ведучий
-                              </span>
-                            )}
-                            {seat.isBot && (
-                              <span className="text-[10px] bg-indigo-950 text-indigo-300 px-1.5 py-0.5 rounded">
-                                🤖 Бот
-                              </span>
-                            )}
-                            {!seat.isBot && !seat.isConnected && (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] bg-rose-950 text-rose-300 px-1.5 py-0.5 rounded">
-                                <WifiOff className="w-3 h-3" /> Офлайн
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {isMe && (
-                        <span className="text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded-full">
-                          Ви {seat.isHost ? '• Ведучий' : ''}
-                        </span>
-                      )}
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
 
                       {canEditBot && (
-                        <select
-                          value={seat.botPersonality ?? 'balanced'}
-                          onChange={(e) =>
-                            updateOnlineBot(seat.playerId, {
-                              botPersonality: e.target.value as BotPersonality,
-                            })
-                          }
-                          className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200"
-                        >
-                          <option value="balanced">Збалансований</option>
-                          <option value="aggressive">Агресивний</option>
-                          <option value="cautious">Обережний</option>
-                        </select>
-                      )}
-
-                      {isHost && !seat.isHost && (
-                        <button
-                          type="button"
-                          onClick={() => removeOnlineSeat(seat.playerId)}
-                          className="p-1 text-slate-400 hover:text-rose-400 transition"
-                          title="Видалити місце"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 border-t border-slate-700/50">
+                          <span className="text-xs text-slate-400">
+                            Стиль гри бота:
+                          </span>
+                          <select
+                            value={seat.botPersonality ?? 'balanced'}
+                            onChange={(e) =>
+                              updateOnlineBot(seat.playerId, {
+                                botPersonality: e.target.value as BotPersonality,
+                              })
+                            }
+                            className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500"
+                          >
+                            <option value="balanced">Збалансований</option>
+                            <option value="aggressive">Агресивний</option>
+                            <option value="cautious">Обережний</option>
+                          </select>
+                        </div>
                       )}
                     </div>
                   );

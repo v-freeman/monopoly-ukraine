@@ -154,7 +154,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                <span>Українське видання • Онлайн + PWA • v1.6</span>
+                <span>Українське видання • Онлайн + PWA • v1.6.5</span>
                 <span className="text-amber-200 normal-case tracking-normal font-extrabold">
                   • by v-freeman
                 </span>
@@ -310,93 +310,100 @@ export const SetupScreen: React.FC = () => {
                   {players.map((p, idx) => (
                     <div
                       key={idx}
-                      className="bg-slate-800/70 border border-slate-700/70 rounded-xl p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center gap-2.5"
+                      className="bg-slate-800/70 border border-slate-700/70 rounded-xl p-2.5 sm:p-3 space-y-2.5"
                     >
-                      <PlayerToken3D
-                        avatar={p.avatar}
-                        color={p.color}
-                        variant="pawn"
-                        className="w-10 h-10 shrink-0"
-                      />
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <PlayerToken3D
+                          avatar={p.avatar}
+                          color={p.color}
+                          variant="pawn"
+                          className="w-10 h-10 shrink-0"
+                        />
 
-                      <div className="flex items-center gap-1.5">
-                        {PLAYER_COLORS.map((c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            onClick={() => updatePlayer(idx, { color: c })}
-                            className={`w-5 h-5 rounded-full border border-slate-950/60 transition-transform ${
-                              p.color === c
-                                ? 'ring-2 ring-amber-300 scale-110'
-                                : 'opacity-55 hover:opacity-90'
-                            }`}
-                            style={{ backgroundColor: c }}
-                          />
-                        ))}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {PLAYER_COLORS.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => updatePlayer(idx, { color: c })}
+                              className={`w-5 h-5 rounded-full border border-slate-950/60 transition-transform ${
+                                p.color === c
+                                  ? 'ring-2 ring-amber-300 scale-110'
+                                  : 'opacity-55 hover:opacity-90'
+                              }`}
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
+                        </div>
+
+                        <select
+                          value={p.avatar}
+                          onChange={(e) =>
+                            updatePlayer(idx, { avatar: e.target.value })
+                          }
+                          className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm shrink-0"
+                        >
+                          {AVATAR_OPTIONS.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.emoji} {a.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        <input
+                          type="text"
+                          value={p.name}
+                          maxLength={18}
+                          onChange={(e) =>
+                            updatePlayer(idx, { name: e.target.value })
+                          }
+                          className="flex-1 min-w-[120px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus:border-sky-500"
+                          placeholder="Ім'я гравця"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => updatePlayer(idx, { isBot: !p.isBot })}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 transition ${
+                            p.isBot
+                              ? 'bg-indigo-950/80 border-indigo-600/60 text-indigo-200'
+                              : 'bg-emerald-950/70 border-emerald-600/50 text-emerald-200'
+                          }`}
+                        >
+                          {p.isBot ? '🤖 Бот' : '👤 Людина'}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={players.length <= 2}
+                          onClick={() => removePlayer(idx)}
+                          className="p-1.5 text-slate-400 hover:text-rose-400 disabled:opacity-25 shrink-0 transition"
+                          title="Видалити"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
 
-                      <select
-                        value={p.avatar}
-                        onChange={(e) =>
-                          updatePlayer(idx, { avatar: e.target.value })
-                        }
-                        className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm"
-                      >
-                        {AVATAR_OPTIONS.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.emoji} {a.label}
-                          </option>
-                        ))}
-                      </select>
-
-                      <input
-                        type="text"
-                        value={p.name}
-                        maxLength={18}
-                        onChange={(e) =>
-                          updatePlayer(idx, { name: e.target.value })
-                        }
-                        className="flex-1 min-w-[120px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus:border-sky-500"
-                        placeholder="Ім'я гравця"
-                      />
-
-                      <button
-                        type="button"
-                        onClick={() => updatePlayer(idx, { isBot: !p.isBot })}
-                        className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                          p.isBot
-                            ? 'bg-indigo-950/80 border-indigo-600/60 text-indigo-200'
-                            : 'bg-emerald-950/70 border-emerald-600/50 text-emerald-200'
-                        }`}
-                      >
-                        {p.isBot ? '🤖 Бот' : '👤 Людина'}
-                      </button>
-
                       {p.isBot && (
-                        <select
-                          value={p.botPersonality ?? 'balanced'}
-                          onChange={(e) =>
-                            updatePlayer(idx, {
-                              botPersonality: e.target.value as BotPersonality,
-                            })
-                          }
-                          className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200"
-                        >
-                          <option value="balanced">Збалансований</option>
-                          <option value="aggressive">Агресивний</option>
-                          <option value="cautious">Обережний</option>
-                        </select>
+                        <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 border-t border-slate-700/50">
+                          <span className="text-xs text-slate-400">
+                            Стиль гри бота:
+                          </span>
+                          <select
+                            value={p.botPersonality ?? 'balanced'}
+                            onChange={(e) =>
+                              updatePlayer(idx, {
+                                botPersonality: e.target.value as BotPersonality,
+                              })
+                            }
+                            className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500"
+                          >
+                            <option value="balanced">Збалансований</option>
+                            <option value="aggressive">Агресивний</option>
+                            <option value="cautious">Обережний</option>
+                          </select>
+                        </div>
                       )}
-
-                      <button
-                        type="button"
-                        disabled={players.length <= 2}
-                        onClick={() => removePlayer(idx)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 disabled:opacity-25 transition"
-                        title="Видалити"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
                   ))}
                 </div>

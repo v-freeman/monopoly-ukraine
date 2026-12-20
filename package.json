@@ -1,6 +1,6 @@
 {
   "name": "monopoly-ukraine",
-  "version": "1.6.0",
+  "version": "1.6.5",
   "private": true,
   "workspaces": [
     "packages/*"

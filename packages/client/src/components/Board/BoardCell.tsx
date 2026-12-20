@@ -166,7 +166,9 @@ export const BoardCell: React.FC<BoardCellProps> = ({
         isMonopoly
           ? ' • Монополія!'
           : isNearMonopoly
-            ? ' • 2 з 3 у групі'
+            ? cell.type === 'RAILROAD'
+              ? ' • 2+ з 4 у групі'
+              : ' • 2 з 3 у групі'
             : ''
       }`}
     >

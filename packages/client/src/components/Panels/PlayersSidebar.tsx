@@ -235,14 +235,17 @@ export const PlayersSidebar: React.FC = () => {
                 {/* Owned Properties Mini-Chips (grouped with colored frames for monopolies & 2/3 sets) */}
                 {ownedCells.length > 0 && (() => {
                   const monopolySets: {
-                    group: ColorGroup;
+                    key: string;
+                    label: string;
                     cells: CellConfig[];
                     hex: string;
                   }[] = [];
                   const nearSets: {
-                    group: ColorGroup;
+                    key: string;
+                    label: string;
+                    total: number;
                     cells: CellConfig[];
-                    missingCell?: CellConfig;
+                    missingCells: CellConfig[];
                     hex: string;
                   }[] = [];
                   const groupedCellIds = new Set<number>();
@@ -256,7 +259,8 @@ export const PlayersSidebar: React.FC = () => {
 
                     if (ownedInGroup.length === totalInGroup.length) {
                       monopolySets.push({
-                        group,
+                        key: group,
+                        label: COLOR_GROUP_META[group].name,
                         cells: ownedInGroup,
                         hex: COLOR_GROUP_META[group].hex,
                       });
@@ -265,17 +269,70 @@ export const PlayersSidebar: React.FC = () => {
                       totalInGroup.length >= 3 &&
                       ownedInGroup.length === totalInGroup.length - 1
                     ) {
-                      const missingCell = totalInGroup.find(
+                      const missingCells = totalInGroup.filter(
                         (tc) => game.properties[tc.id]?.ownerId !== player.id
                       );
                       nearSets.push({
-                        group,
+                        key: group,
+                        label: COLOR_GROUP_META[group].name,
+                        total: totalInGroup.length,
                         cells: ownedInGroup,
-                        missingCell,
+                        missingCells,
                         hex: COLOR_GROUP_META[group].hex,
                       });
                       ownedInGroup.forEach((c) => groupedCellIds.add(c.id));
                     }
+                  }
+
+                  const totalUtilities = UKRAINE_BOARD.cells.filter(
+                    (c) => c.type === 'UTILITY'
+                  );
+                  const ownedUtilities = ownedCells.filter(
+                    (c) => c.type === 'UTILITY'
+                  );
+                  if (
+                    totalUtilities.length > 0 &&
+                    ownedUtilities.length === totalUtilities.length
+                  ) {
+                    monopolySets.push({
+                      key: 'utility',
+                      label: 'Інфраструктура',
+                      cells: ownedUtilities,
+                      hex: '#0D9488',
+                    });
+                    ownedUtilities.forEach((c) => groupedCellIds.add(c.id));
+                  }
+
+                  const totalRailroads = UKRAINE_BOARD.cells.filter(
+                    (c) => c.type === 'RAILROAD'
+                  );
+                  const ownedRailroads = ownedCells.filter(
+                    (c) => c.type === 'RAILROAD'
+                  );
+                  if (
+                    totalRailroads.length > 0 &&
+                    ownedRailroads.length === totalRailroads.length
+                  ) {
+                    monopolySets.push({
+                      key: 'railroad',
+                      label: 'Транспортні вузли',
+                      cells: ownedRailroads,
+                      hex: '#64748B',
+                    });
+                    ownedRailroads.forEach((c) => groupedCellIds.add(c.id));
+                  } else if (ownedRailroads.length >= 2) {
+                    const missingCells = totalRailroads.filter(
+                      (rc) => game.properties[rc.id]?.ownerId !== player.id
+                    );
+                    nearSets.push({
+                      key: 'railroad',
+                      label: 'Транспортні вузли',
+                      total: totalRailroads.length,
+                      cells: ownedRailroads,
+                      missingCells,
+                      hex: '#64748B',
+                    });
+                    ownedRailroads.forEach((c) => groupedCellIds.add(c.id));
                   }
 
                   const singletonCells = ownedCells.filter(
@@ -290,6 +347,8 @@ export const PlayersSidebar: React.FC = () => {
                         key={cell.id}
                         type="button"
                         onClick={() => selectCell(cell.id)}
+                        onMouseEnter={() => setHighlightedCellIds([cell.id])}
+                        onMouseLeave={() => setHighlightedCellIds([])}
                         style={{
                           borderLeftColor: bgHex,
                         }}
@@ -317,8 +376,8 @@ export const PlayersSidebar: React.FC = () => {
                       {/* Full Monopolies: solid glowing colored frame */}
                       {monopolySets.map((set) => (
                         <div
-                          key={`mono-${set.group}`}
-                          title={`Монополія (${COLOR_GROUP_META[set.group].name})`}
+                          key={`mono-${set.key}`}
+                          title={`Монополія (${set.label})`}
                           style={{
                             borderColor: set.hex,
                             background: `linear-gradient(135deg, ${set.hex}2b, ${set.hex}12)`,
@@ -328,31 +387,31 @@ export const PlayersSidebar: React.FC = () => {
                         >
                           {set.cells.map(renderChip)}
                           <span
+                            onMouseEnter={() =>
+                              setHighlightedCellIds(set.cells.map((c) => c.id))
+                            }
+                            onMouseLeave={() => setHighlightedCellIds([])}
                             style={{
                               backgroundColor: `${set.hex}33`,
                               color: '#ffffff',
                               borderColor: `${set.hex}88`,
                             }}
-                            className="text-[9px] font-extrabold px-1 py-0.5 rounded border leading-none select-none"
+                            className="text-[9px] font-extrabold px-1 py-0.5 rounded border leading-none select-none cursor-default"
                           >
                             ★
                           </span>
                         </div>
                       ))}
 
-                      {/* Near-Monopolies (2 of 3): dashed colored contour (hover highlights missing city on board!) */}
+                      {/* Near-Monopolies (2 of 3 / 2-3 of 4): dashed colored contour (hovering badge highlights missing properties on board!) */}
                       {nearSets.map((set) => (
                         <div
-                          key={`near-${set.group}`}
-                          onMouseEnter={() =>
-                            set.missingCell &&
-                            setHighlightedCellIds([set.missingCell.id])
-                          }
+                          key={`near-${set.key}`}
                           onMouseLeave={() => setHighlightedCellIds([])}
                           title={
-                            set.missingCell
-                              ? `2 з 3 (${COLOR_GROUP_META[set.group].name}) — бракує: ${set.missingCell.name}`
-                              : `2 з 3 (${COLOR_GROUP_META[set.group].name}) — ще 1 місто до монополії`
+                            set.missingCells.length > 0
+                              ? `${set.cells.length} з ${set.total} (${set.label}) — бракує: ${set.missingCells.map((c) => c.name).join(', ')}`
+                              : `${set.cells.length} з ${set.total} (${set.label})`
                           }
                           style={{
                             borderColor: `${set.hex}d9`,
@@ -365,17 +424,25 @@ export const PlayersSidebar: React.FC = () => {
                           <button
                             type="button"
                             onClick={() =>
-                              set.missingCell && selectCell(set.missingCell.id)
+                              set.missingCells[0] &&
+                              selectCell(set.missingCells[0].id)
                             }
+                            onMouseEnter={() =>
+                              set.missingCells.length > 0 &&
+                              setHighlightedCellIds(
+                                set.missingCells.map((c) => c.id)
+                              )
+                            }
+                            onMouseLeave={() => setHighlightedCellIds([])}
                             title={
-                              set.missingCell
-                                ? `Показати відсутнє місто: ${set.missingCell.name}`
+                              set.missingCells.length > 0
+                                ? `Показати відсутні: ${set.missingCells.map((c) => c.name).join(', ')}`
                                 : undefined
                             }
                             style={{ color: set.hex }}
                             className="text-[9px] font-extrabold px-1 py-0.5 rounded hover:bg-white/10 leading-none select-none opacity-95 transition"
                           >
-                            2/3
+                            {set.cells.length}/{set.total}
                           </button>
                         </div>
                       ))}
@@ -421,6 +488,8 @@ export const PlayersSidebar: React.FC = () => {
                       key={cell.id}
                       type="button"
                       onClick={() => selectCell(cell.id)}
+                      onMouseEnter={() => setHighlightedCellIds([cell.id])}
+                      onMouseLeave={() => setHighlightedCellIds([])}
                       style={{ borderLeftColor: hex }}
                       className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border border-l-4 transition ${
                         isSelected
@@ -514,6 +583,10 @@ export const PlayersSidebar: React.FC = () => {
                             key={cell.id}
                             type="button"
                             onClick={() => selectCell(cell.id)}
+                            onMouseEnter={() =>
+                              setHighlightedCellIds([cell.id])
+                            }
+                            onMouseLeave={() => setHighlightedCellIds([])}
                             className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
                               isSelected
                                 ? 'bg-amber-400/15 text-white'
@@ -563,6 +636,8 @@ export const PlayersSidebar: React.FC = () => {
                           key={cell.id}
                           type="button"
                           onClick={() => selectCell(cell.id)}
+                          onMouseEnter={() => setHighlightedCellIds([cell.id])}
+                          onMouseLeave={() => setHighlightedCellIds([])}
                           className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
                             isSelected
                               ? 'bg-amber-400/15 text-white'
@@ -609,6 +684,8 @@ export const PlayersSidebar: React.FC = () => {
                           key={cell.id}
                           type="button"
                           onClick={() => selectCell(cell.id)}
+                          onMouseEnter={() => setHighlightedCellIds([cell.id])}
+                          onMouseLeave={() => setHighlightedCellIds([])}
                           className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition ${
                             isSelected
                               ? 'bg-amber-400/15 text-white'
