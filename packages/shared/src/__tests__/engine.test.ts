@@ -764,4 +764,37 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(allowed.phase).toBe('TRADE_OFFER');
     expect(allowed.activeTrade?.offerPropertyIds).toEqual([1]);
   });
+
+  it('handles SURRENDER by returning all properties and buildings to the bank', () => {
+    let state = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1], SAMPLE_PLAYERS[2]],
+      {},
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    state.phase = 'MANAGEMENT';
+    state.properties[1].ownerId = 'p-1';
+    state.properties[1].houses = 2;
+    state.bankHousesLeft -= 2;
+    state.properties[3].ownerId = 'p-1';
+    state.properties[3].isMortgaged = true;
+
+    state = applyGameAction(state, { type: 'SURRENDER', playerId: 'p-1' });
+    expect(state.players[0].isBankrupt).toBe(true);
+    expect(state.players[0].balance).toBe(0);
+    expect(state.properties[1].ownerId).toBeNull();
+    expect(state.properties[1].houses).toBe(0);
+    expect(state.properties[3].ownerId).toBeNull();
+    expect(state.properties[3].isMortgaged).toBe(false);
+    expect(state.bankHousesLeft).toBe(32);
+    expect(state.turnIndex).toBe(1);
+    expect(state.phase).toBe('ROLL_DICE');
+
+    // Second surrender leaves 1 active player -> GAME_OVER
+    state = applyGameAction(state, { type: 'SURRENDER', playerId: 'p-2' });
+    expect(state.phase).toBe('GAME_OVER');
+    expect(state.winnerId).toBe('p-3');
+  });
 });

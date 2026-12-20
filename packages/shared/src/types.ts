@@ -302,6 +302,7 @@ export type GameAction =
   | { type: 'UNMORTGAGE_PROPERTY'; playerId: string; cellId: number }
   | { type: 'PAY_PENDING_DEBT'; playerId: string }
   | { type: 'DECLARE_BANKRUPTCY'; playerId: string }
+  | { type: 'SURRENDER'; playerId: string }
   | {
       type: 'PROPOSE_TRADE';
       playerId: string;

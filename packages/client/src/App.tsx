@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  BookOpen,
   Clock,
   Download,
   Flame,
@@ -8,8 +7,6 @@ import {
   Home,
   Keyboard,
   Palette,
-  Volume2,
-  VolumeX,
   Zap,
 } from 'lucide-react';
 import { useGameStore } from './store/useGameStore';
@@ -30,7 +27,6 @@ import { VictoryModal } from './components/Modals/VictoryModal';
 import { RulesModal } from './components/Modals/RulesModal';
 import { HotkeysModal } from './components/Modals/HotkeysModal';
 import { PlayerToken3D } from './components/Common/PlayerToken3D';
-import { ReactionsBar } from './components/Common/ReactionsBar';
 
 const MatchTimerBadge: React.FC = () => {
   const matchSecondsLeft = useMatchTimer();
@@ -66,10 +62,6 @@ export const App: React.FC = () => {
   const onlineLobby = useGameStore((s) => s.onlineLobby);
   const balanceDeltas = useGameStore((s) => s.balanceDeltas);
   const exitToMenu = useGameStore((s) => s.exitToMenu);
-  const soundEnabled = useGameStore((s) => s.soundEnabled);
-  const soundVolume = useGameStore((s) => s.soundVolume);
-  const toggleSound = useGameStore((s) => s.toggleSound);
-  const setSoundVolume = useGameStore((s) => s.setSoundVolume);
   const showRentHeatmap = useGameStore((s) => s.showRentHeatmap);
   const toggleRentHeatmap = useGameStore((s) => s.toggleRentHeatmap);
   const boardTheme = useGameStore((s) => s.boardTheme);
@@ -79,7 +71,6 @@ export const App: React.FC = () => {
   const playerAnimSpeedMs = useGameStore((s) => s.playerAnimSpeedMs);
   const setPlayerAnimSpeed = useGameStore((s) => s.setPlayerAnimSpeed);
   const exportGameJson = useGameStore((s) => s.exportGameJson);
-  const openRulesModal = useGameStore((s) => s.openRulesModal);
   const openHotkeysModal = useGameStore((s) => s.openHotkeysModal);
 
   const themeLabels = {
@@ -210,8 +201,6 @@ export const App: React.FC = () => {
             <span className="hidden sm:inline">Рента</span>
           </button>
 
-          <ReactionsBar />
-
           <button
             type="button"
             onClick={openHotkeysModal}
@@ -224,16 +213,6 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            onClick={openRulesModal}
-            title="Правила гри та обмеження"
-            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold text-amber-300 inline-flex items-center gap-1.5 transition"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Правила</span>
-          </button>
-
-          <button
-            type="button"
             onClick={handleDownloadSave}
             title="Зберегти партію у JSON"
             className="p-1.5 sm:px-2.5 sm:py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition"
@@ -241,31 +220,6 @@ export const App: React.FC = () => {
             <Download className="w-3.5 h-3.5 text-emerald-400" />
             <span className="hidden md:inline">JSON</span>
           </button>
-
-          <div className="inline-flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1">
-            <button
-              type="button"
-              onClick={toggleSound}
-              title={soundEnabled ? 'Вимкнути звук' : 'Увімкнути звук'}
-              className="p-0.5 hover:opacity-80 transition"
-            >
-              {soundEnabled && soundVolume > 0 ? (
-                <Volume2 className="w-4 h-4 text-amber-400" />
-              ) : (
-                <VolumeX className="w-4 h-4 text-slate-500" />
-              )}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={soundEnabled ? soundVolume : 0}
-              onChange={(e) => setSoundVolume(Number(e.target.value))}
-              title={`Гучність звуку: ${Math.round((soundEnabled ? soundVolume : 0) * 100)}%`}
-              className="hidden xl:block w-14 h-1.5 accent-amber-400 cursor-pointer"
-            />
-          </div>
         </div>
       </header>
 

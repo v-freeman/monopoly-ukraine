@@ -9,17 +9,22 @@ import {
   UKRAINE_BOARD,
 } from '@monopoly/shared';
 import {
+  BookOpen,
   Bot,
+  Flag,
   Handshake,
   ScrollText,
   Search,
   Store,
   Users,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
+import { ReactionsBar } from '../Common/ReactionsBar';
 
 const COLOR_ORDER: ColorGroup[] = [
   'brown',
@@ -61,8 +66,17 @@ export const PlayersSidebar: React.FC = () => {
   const setHighlightedCellIds = useGameStore((s) => s.setHighlightedCellIds);
   const openTradeModal = useGameStore((s) => s.openTradeModal);
   const toggleHostBotTakeover = useGameStore((s) => s.toggleHostBotTakeover);
+  const openRulesModal = useGameStore((s) => s.openRulesModal);
+  const soundEnabled = useGameStore((s) => s.soundEnabled);
+  const soundVolume = useGameStore((s) => s.soundVolume);
+  const toggleSound = useGameStore((s) => s.toggleSound);
+  const setSoundVolume = useGameStore((s) => s.setSoundVolume);
+  const dispatch = useGameStore((s) => s.dispatch);
   const [activeTab, setActiveTab] = useState<'players' | 'unowned' | 'logs'>(
     'players'
+  );
+  const [confirmSurrenderId, setConfirmSurrenderId] = useState<string | null>(
+    null
   );
   const [logFilter, setLogFilter] = useState<
     'all' | 'money' | 'trade' | 'auction' | 'alert'
@@ -91,8 +105,109 @@ export const PlayersSidebar: React.FC = () => {
   const unownedRailroads = unownedCells.filter((c) => c.type === 'RAILROAD');
   const unownedUtilities = unownedCells.filter((c) => c.type === 'UTILITY');
 
+  const surrenderTarget =
+    game.phase !== 'GAME_OVER' && game.phase !== 'TURN_ORDER_ROLL'
+      ? game.mode === 'ONLINE'
+        ? game.players.find(
+            (p) => p.id === myPlayerId && !p.isBankrupt && !p.isBot
+          ) ?? null
+        : canControlPlayer(game, myPlayerId, currentPlayer)
+          ? currentPlayer
+          : null
+      : null;
+
   return (
-    <div className="bg-slate-900/90 border border-slate-800 rounded-2xl flex flex-col h-full max-h-[88vh] overflow-hidden">
+    <div className="flex flex-col gap-2">
+      {/* Pinned Utility Bar: Reactions, Rules, Sound & Surrender */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl px-2.5 py-2 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <ReactionsBar align="left" />
+            <button
+              type="button"
+              onClick={openRulesModal}
+              title="Правила гри та обмеження"
+              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-bold text-amber-300 inline-flex items-center gap-1.5 transition"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Правила</span>
+            </button>
+            {surrenderTarget && (
+              <button
+                type="button"
+                onClick={() =>
+                  setConfirmSurrenderId((prev) =>
+                    prev === surrenderTarget.id ? null : surrenderTarget.id
+                  )
+                }
+                title={`Здатися (${surrenderTarget.name}) — усі компанії повернуться Банку`}
+                className={`px-2 py-1.5 border rounded-lg text-xs font-bold inline-flex items-center gap-1 transition ${
+                  confirmSurrenderId === surrenderTarget.id
+                    ? 'bg-rose-600 border-rose-400 text-white'
+                    : 'bg-slate-800 hover:bg-rose-950/70 border-slate-700 hover:border-rose-700/70 text-rose-300'
+                }`}
+              >
+                <Flag className="w-3.5 h-3.5" />
+                <span>Здатися</span>
+              </button>
+            )}
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
+            <button
+              type="button"
+              onClick={toggleSound}
+              title={soundEnabled ? 'Вимкнути звук' : 'Увімкнути звук'}
+              className="p-0.5 hover:opacity-80 transition"
+            >
+              {soundEnabled && soundVolume > 0 ? (
+                <Volume2 className="w-4 h-4 text-amber-400" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-slate-500" />
+              )}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={soundEnabled ? soundVolume : 0}
+              onChange={(e) => setSoundVolume(Number(e.target.value))}
+              title={`Гучність звуку: ${Math.round((soundEnabled ? soundVolume : 0) * 100)}%`}
+              className="w-16 h-1.5 accent-amber-400 cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {surrenderTarget && confirmSurrenderId === surrenderTarget.id && (
+          <div className="bg-rose-950/60 border border-rose-600/60 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 text-xs">
+            <span className="text-rose-200 leading-snug">
+              <strong>{surrenderTarget.name}</strong> здається? Усі компанії перейдуть Банку.
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch({ type: 'SURRENDER', playerId: surrenderTarget.id });
+                  setConfirmSurrenderId(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold transition"
+              >
+                Так
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmSurrenderId(null)}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700 transition"
+              >
+                Ні
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl flex flex-col h-full max-h-[82vh] overflow-hidden">
       {/* Tabs Header (3 tabs: Players, Unowned Fields, Logs) */}
       <div className="grid grid-cols-3 border-b border-slate-800 bg-slate-950/60 p-1 gap-1">
         <button
@@ -816,6 +931,7 @@ export const PlayersSidebar: React.FC = () => {
           </div>
         );
       })()}
+      </div>
     </div>
   );
 };

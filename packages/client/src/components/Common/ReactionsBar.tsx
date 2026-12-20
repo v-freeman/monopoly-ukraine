@@ -11,8 +11,16 @@ const QUICK_PHRASES = [
   { emoji: '😅', text: 'Мені кінець!' },
 ];
 
-export const ReactionsBar: React.FC = () => {
-  const { game, myPlayerId, dispatch } = useGameStore();
+interface ReactionsBarProps {
+  align?: 'left' | 'right';
+}
+
+export const ReactionsBar: React.FC<ReactionsBarProps> = ({
+  align = 'right',
+}) => {
+  const game = useGameStore((s) => s.game);
+  const myPlayerId = useGameStore((s) => s.myPlayerId);
+  const dispatch = useGameStore((s) => s.dispatch);
   const [open, setOpen] = useState(false);
   const [cooldown, setCooldown] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -63,11 +71,15 @@ export const ReactionsBar: React.FC = () => {
         className="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 border border-slate-700 rounded-lg text-xs font-bold text-sky-300 inline-flex items-center gap-1 transition"
       >
         <SmilePlus className="w-4 h-4" />
-        <span className="hidden md:inline">Реакція</span>
+        <span>Реакція</span>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-60 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-2.5 z-50 space-y-2">
+        <div
+          className={`absolute ${
+            align === 'left' ? 'left-0' : 'right-0'
+          } top-full mt-1.5 w-60 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-2.5 z-50 space-y-2`}
+        >
           <div className="grid grid-cols-6 gap-1">
             {QUICK_EMOJIS.map((em) => (
               <button

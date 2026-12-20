@@ -422,7 +422,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         soundFX.playAuction();
       } else if (actionType === 'PAY_PENDING_DEBT') {
         soundFX.playMoney();
-      } else if (actionType === 'DECLARE_BANKRUPTCY') {
+      } else if (
+        actionType === 'DECLARE_BANKRUPTCY' ||
+        actionType === 'SURRENDER'
+      ) {
         soundFX.playAlert();
       }
 

@@ -1579,6 +1579,116 @@ export function applyGameAction(
       return state;
     }
 
+    case 'SURRENDER': {
+      if (state.phase === 'GAME_OVER' || state.phase === 'TURN_ORDER_ROLL') {
+        return prevState;
+      }
+      const quitter = getPlayerById(state, action.playerId);
+      if (!quitter || quitter.isBankrupt) return prevState;
+
+      // Return all buildings and properties back to the Bank
+      for (const cell of board.cells) {
+        const prop = state.properties[cell.id];
+        if (!prop || prop.ownerId !== quitter.id) continue;
+        if (prop.houses === 5) {
+          state.bankHotelsLeft += 1;
+        } else if (prop.houses > 0) {
+          state.bankHousesLeft += prop.houses;
+        }
+        prop.ownerId = null;
+        prop.houses = 0;
+        prop.isMortgaged = false;
+      }
+
+      quitter.balance = 0;
+      quitter.jailFreeCards = 0;
+      quitter.isBankrupt = true;
+      ensureStats(state).bankruptcyTurnByPlayer[quitter.id] = state.turnNumber;
+
+      addLog(
+        state,
+        `🏳️ ${quitter.name} здається і покидає гру! Усі його компанії повертаються до Банку.`,
+        'alert'
+      );
+
+      if (state.pendingDebt?.debtorId === quitter.id) {
+        state.pendingDebt = null;
+      }
+
+      if (
+        state.activeTrade &&
+        (state.activeTrade.fromPlayerId === quitter.id ||
+          state.activeTrade.toPlayerId === quitter.id)
+      ) {
+        state.activeTrade = null;
+        if (state.phase === 'TRADE_OFFER') {
+          state.phase = state.pendingDebt ? 'DEBT_RESOLUTION' : 'MANAGEMENT';
+        }
+      }
+
+      if (state.activeAuction) {
+        const auc = state.activeAuction;
+        auc.participantIds = auc.participantIds.filter(
+          (id) => id !== quitter.id
+        );
+        if (auc.highestBidderId === quitter.id) {
+          auc.highestBidderId = null;
+          auc.currentBid = 0;
+        }
+        if (auc.participantIds.length === 0) {
+          state.activeAuction = null;
+          state.phase = 'MANAGEMENT';
+        } else if (
+          auc.participantIds.length === 1 &&
+          auc.highestBidderId &&
+          auc.highestBidderId === auc.participantIds[0]
+        ) {
+          // Remaining single highest bidder wins immediately
+          const winner = getPlayerById(state, auc.highestBidderId);
+          const aucCell = getCellConfig(board, auc.cellId);
+          if (winner && state.properties[auc.cellId]) {
+            winner.balance -= auc.currentBid;
+            state.properties[auc.cellId].ownerId = winner.id;
+            const st = ensureStats(state);
+            st.auctionsWonByPlayer[winner.id] =
+              (st.auctionsWonByPlayer[winner.id] ?? 0) + 1;
+            addLog(
+              state,
+              `🔨 ${winner.name} виграє аукціон за «${aucCell.name}» за ${auc.currentBid} ₴!`,
+              'auction'
+            );
+          }
+          state.activeAuction = null;
+          state.phase = 'MANAGEMENT';
+        } else if (auc.currentBidderId === quitter.id) {
+          auc.currentBidderId = auc.participantIds[0];
+        }
+      }
+
+      const remainingPlayers = state.players.filter((p) => !p.isBankrupt);
+      if (remainingPlayers.length <= 1) {
+        recordNetWorthSnapshot(state, board);
+        state.winnerId = remainingPlayers[0]?.id ?? null;
+        state.phase = 'GAME_OVER';
+        state.activeAuction = null;
+        state.activeTrade = null;
+        state.pendingDebt = null;
+        if (remainingPlayers[0]) {
+          addLog(
+            state,
+            `🏆 ${remainingPlayers[0].name} перемагає у грі «Монополія: Міста України»!`,
+            'alert'
+          );
+        }
+        return state;
+      }
+
+      if (currentPlayer.id === quitter.id) {
+        advanceToNextPlayer(state, board);
+      }
+      return state;
+    }
+
     case 'PROPOSE_TRADE': {
       if (
         (state.phase !== 'MANAGEMENT' && state.phase !== 'DEBT_RESOLUTION') ||
