@@ -85,6 +85,8 @@ export interface GameSettings {
   jailRentRule: JailRentRule;
   /** Fast game mode: 2-3 random starter cities per player + hotel after 3 houses */
   fastMode?: boolean;
+  /** Optional turn/auction timer in seconds (0 = disabled) */
+  turnTimerSeconds?: number;
 }
 
 export type BotPersonality = 'balanced' | 'aggressive' | 'cautious';
@@ -117,6 +119,8 @@ export interface PendingDebt {
   creditorId: string | 'BANK';
   amount: number;
   reason: string;
+  /** Optional cell ID if this debt is rent for a specific property */
+  cellId?: number;
   /** Phase to return to once debt is paid */
   resumePhase: 'MANAGEMENT' | 'END_TURN_AUTO';
 }
@@ -179,6 +183,33 @@ export interface GameLogEntry {
   type: 'info' | 'money' | 'property' | 'card' | 'alert' | 'trade' | 'auction';
 }
 
+export interface RoomReaction {
+  id: string;
+  playerId: string;
+  emoji: string;
+  text?: string;
+  timestamp: number;
+}
+
+export interface NetWorthSnapshot {
+  turn: number;
+  values: Record<string, number>;
+}
+
+export interface GameStats {
+  netWorthHistory: NetWorthSnapshot[];
+  biggestRent?: {
+    amount: number;
+    payerId: string;
+    ownerId: string;
+    cellId: number;
+  } | null;
+  rentEarnedByCell: Record<number, number>;
+  auctionsWonByPlayer: Record<string, number>;
+  tradesCompletedByPlayer: Record<string, number>;
+  bankruptcyTurnByPlayer: Record<string, number>;
+}
+
 export interface GameState {
   roomId: string;
   mode: 'LOCAL' | 'ONLINE';
@@ -208,6 +239,8 @@ export interface GameState {
   activeTrade: TradeOffer | null;
   winnerId: string | null;
   logs: GameLogEntry[];
+  reactions?: RoomReaction[];
+  stats?: GameStats;
 }
 
 export interface PlayerSetupInput {
@@ -234,6 +267,7 @@ export type GameAction =
   | { type: 'AUCTION_BID'; playerId: string; amount: number }
   | { type: 'AUCTION_PASS'; playerId: string }
   | { type: 'BUILD_HOUSE'; playerId: string; cellId: number }
+  | { type: 'BUILD_GROUP_HOUSE'; playerId: string; group: ColorGroup }
   | { type: 'SELL_HOUSE'; playerId: string; cellId: number }
   | { type: 'MORTGAGE_PROPERTY'; playerId: string; cellId: number }
   | { type: 'UNMORTGAGE_PROPERTY'; playerId: string; cellId: number }
@@ -253,4 +287,5 @@ export type GameAction =
   | { type: 'REJECT_TRADE'; playerId: string }
   | { type: 'CANCEL_TRADE'; playerId: string }
   | { type: 'DISMISS_CARD'; playerId: string }
+  | { type: 'SEND_REACTION'; playerId: string; emoji: string; text?: string }
   | { type: 'END_TURN'; playerId: string };

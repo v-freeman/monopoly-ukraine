@@ -190,6 +190,91 @@ export function canBuildHouse(
   return { ok: true };
 }
 
+export function canBuildGroupHouse(
+  state: GameState,
+  board: BoardConfig,
+  playerId: string,
+  group: ColorGroup
+): {
+  ok: boolean;
+  cellIds: number[];
+  totalCost: number;
+  isHotelUpgrade: boolean;
+  reason?: string;
+} {
+  const fail = (reason?: string) => ({
+    ok: false,
+    cellIds: [],
+    totalCost: 0,
+    isHotelUpgrade: false,
+    reason,
+  });
+
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || player.isBankrupt) return fail('Гравець недоступний');
+
+  const buildMode = state.settings.houseBuildMode ?? 'ANYWHERE';
+  if (buildMode === 'ON_LANDING') {
+    return fail('Масове будівництво недоступне в режимі «Тільки стоячи на полі»');
+  }
+
+  const buildLimit = state.settings.houseBuildLimit ?? 'ONE_PER_CELL';
+  if (buildLimit === 'ONE_PER_TURN') {
+    return fail('Ліміт партії: не більше 1 будинку за хід');
+  }
+
+  if (!hasUnmortgagedMonopoly(state, board, playerId, group)) {
+    return fail('Потрібна повна незакладена монополія');
+  }
+
+  const groupCells = getGroupCells(board, group);
+  if (groupCells.length < 2) return fail();
+
+  const minHouses = Math.min(
+    ...groupCells.map((c) => state.properties[c.id]?.houses ?? 0)
+  );
+  if (minHouses >= 5) return fail('Уся монополія вже має готелі');
+
+  const targetCells = groupCells.filter(
+    (c) => (state.properties[c.id]?.houses ?? 0) === minHouses
+  );
+  if (targetCells.length < 2) {
+    return fail('Залишилося покращити лише 1 місто');
+  }
+
+  const builtThisTurn = state.builtCellIdsThisTurn ?? [];
+  if (
+    buildLimit === 'ONE_PER_CELL' &&
+    targetCells.some((c) => builtThisTurn.includes(c.id))
+  ) {
+    return fail('На частині міст групи вже будували у цьому ході');
+  }
+
+  const totalCost = targetCells.reduce((acc, c) => acc + (c.houseCost ?? 0), 0);
+  if (player.balance < totalCost) {
+    return fail(`Потрібно ${totalCost} ₴ для покращення всієї групи`);
+  }
+
+  const housesForHotel = getHousesForHotel(state);
+  const isHotelUpgrade = minHouses === housesForHotel;
+  if (isHotelUpgrade) {
+    if (state.bankHotelsLeft < targetCells.length) {
+      return fail('У банку недостатньо готелів');
+    }
+  } else {
+    if (state.bankHousesLeft < targetCells.length) {
+      return fail('У банку недостатньо будинків');
+    }
+  }
+
+  return {
+    ok: true,
+    cellIds: targetCells.map((c) => c.id),
+    totalCost,
+    isHotelUpgrade,
+  };
+}
+
 export function canSellHouse(
   state: GameState,
   board: BoardConfig,

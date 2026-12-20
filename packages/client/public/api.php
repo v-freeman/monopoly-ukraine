@@ -312,6 +312,7 @@ switch ($op) {
                     'houseBuildLimit' => 'ONE_PER_CELL',
                     'jailRentRule' => 'COLLECT',
                     'fastMode' => false,
+                    'turnTimerSeconds' => 0,
                 ),
                 'seats' => array(
                     array(

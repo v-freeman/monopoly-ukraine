@@ -36,3 +36,116 @@
     transform: translate(-50%, -50%) scale(1) rotate(0deg);
   }
 }
+
+@keyframes dice-tumble-left {
+  0% {
+    transform: perspective(360px) translateY(0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+  }
+  25% {
+    transform: perspective(360px) translateY(-10px) rotateX(140deg) rotateY(-110deg) rotateZ(-25deg) scale(1.12);
+  }
+  55% {
+    transform: perspective(360px) translateY(2px) rotateX(260deg) rotateY(-240deg) rotateZ(15deg) scale(0.96);
+  }
+  80% {
+    transform: perspective(360px) translateY(-4px) rotateX(345deg) rotateY(-350deg) rotateZ(-6deg) scale(1.04);
+  }
+  100% {
+    transform: perspective(360px) translateY(0px) rotateX(360deg) rotateY(-360deg) rotateZ(0deg) scale(1);
+  }
+}
+
+@keyframes dice-tumble-right {
+  0% {
+    transform: perspective(360px) translateY(0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+  }
+  25% {
+    transform: perspective(360px) translateY(-12px) rotateX(-135deg) rotateY(125deg) rotateZ(22deg) scale(1.12);
+  }
+  55% {
+    transform: perspective(360px) translateY(2px) rotateX(-255deg) rotateY(250deg) rotateZ(-14deg) scale(0.95);
+  }
+  80% {
+    transform: perspective(360px) translateY(-3px) rotateX(-348deg) rotateY(352deg) rotateZ(5deg) scale(1.04);
+  }
+  100% {
+    transform: perspective(360px) translateY(0px) rotateX(-360deg) rotateY(360deg) rotateZ(0deg) scale(1);
+  }
+}
+
+@keyframes float-money-badge {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.82);
+  }
+  16% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-16px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.95);
+  }
+}
+
+.animate-dice-left {
+  animation: dice-tumble-left 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-dice-right {
+  animation: dice-tumble-right 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-money-badge {
+  animation: float-money-badge 1.85s ease-out forwards;
+}
+
+/* Desktop (+3px font size boost across all text utilities, preserving mobile layout & spacing) */
+@media (min-width: 1024px) {
+  body {
+    font-size: 19px;
+  }
+
+  /* Base text utilities */
+  .text-\[8px\] { font-size: 11px; }
+  .text-\[9px\] { font-size: 12px; }
+  .text-\[10px\] { font-size: 13px; }
+  .text-\[11px\] { font-size: 14px; }
+  .text-xs { font-size: 15px; line-height: 1.35; }
+  .text-sm { font-size: 17px; line-height: 1.4; }
+  .text-base { font-size: 19px; line-height: 1.45; }
+  .text-lg { font-size: 21px; line-height: 1.4; }
+  .text-xl { font-size: 23px; line-height: 1.35; }
+  .text-2xl { font-size: 27px; line-height: 1.3; }
+  .text-3xl { font-size: 33px; line-height: 1.25; }
+
+  /* sm: text utilities */
+  .sm\:text-\[10px\] { font-size: 13px; }
+  .sm\:text-\[11px\] { font-size: 14px; }
+  .sm\:text-xs { font-size: 15px; line-height: 1.35; }
+  .sm\:text-sm { font-size: 17px; line-height: 1.4; }
+  .sm\:text-base { font-size: 19px; line-height: 1.45; }
+  .sm\:text-lg { font-size: 21px; line-height: 1.4; }
+  .sm\:text-xl { font-size: 23px; line-height: 1.35; }
+  .sm\:text-2xl { font-size: 27px; line-height: 1.3; }
+  .sm\:text-3xl { font-size: 33px; line-height: 1.25; }
+
+  /* md: text utilities */
+  .md\:text-\[11px\] { font-size: 14px; }
+  .md\:text-xs { font-size: 15px; line-height: 1.35; }
+  .md\:text-sm { font-size: 17px; line-height: 1.4; }
+  .md\:text-base { font-size: 19px; line-height: 1.45; }
+  .md\:text-lg { font-size: 21px; line-height: 1.4; }
+  .md\:text-xl { font-size: 23px; line-height: 1.35; }
+
+  /* lg: text utilities */
+  .lg\:text-xs { font-size: 15px; line-height: 1.35; }
+  .lg\:text-\[13px\] { font-size: 16px; line-height: 1.3; }
+  .lg\:text-sm { font-size: 17px; line-height: 1.4; }
+  .lg\:text-base { font-size: 19px; line-height: 1.45; }
+  .lg\:text-lg { font-size: 21px; line-height: 1.4; }
+}

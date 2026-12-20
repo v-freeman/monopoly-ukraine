@@ -78,6 +78,11 @@ class SoundFX {
     this.tone(783.99, 0.15, 'triangle', 0.26, 0.1);
     this.tone(1046.5, 0.4, 'triangle', 0.39, 0.12);
   }
+
+  playTurnNotify(): void {
+    this.tone(587.33, 0.11, 'sine', 0, 0.08);
+    this.tone(880, 0.22, 'sine', 0.1, 0.09);
+  }
 }
 
 export const soundFX = new SoundFX();

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  canBuildGroupHouse,
   canBuildHouse,
   canMortgageProperty,
   canSellHouse,
@@ -12,7 +13,7 @@ import {
   hasUnmortgagedMonopoly,
   UKRAINE_BOARD,
 } from '@monopoly/shared';
-import { Building2, Lock, Unlock, MinusCircle } from 'lucide-react';
+import { Building2, Layers, Lock, Unlock, MinusCircle } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 
@@ -48,6 +49,10 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
     isHumanOwnerActive && game.phase === 'MANAGEMENT'
       ? canBuildHouse(game, UKRAINE_BOARD, activePlayer.id, cell.id)
       : { ok: false };
+  const groupBuildCheck =
+    isHumanOwnerActive && game.phase === 'MANAGEMENT' && cell.group
+      ? canBuildGroupHouse(game, UKRAINE_BOARD, activePlayer.id, cell.group)
+      : { ok: false, cellIds: [], totalCost: 0, isHotelUpgrade: false };
   const sellCheck =
     isHumanOwnerActive &&
     (game.phase === 'MANAGEMENT' ||
@@ -242,6 +247,25 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
                   <MinusCircle className="w-3.5 h-3.5 shrink-0" />
                   Продати (+{Math.floor((cell.houseCost ?? 0) / 2)}₴)
                 </button>
+
+                {cell.group && groupBuildCheck.ok && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispatch({
+                        type: 'BUILD_GROUP_HOUSE',
+                        playerId: activePlayer.id,
+                        group: cell.group!,
+                      })
+                    }
+                    className="col-span-2 inline-flex items-center justify-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs sm:text-[11px] py-2 sm:py-1.5 px-2.5 rounded-lg shadow transition"
+                  >
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
+                    {groupBuildCheck.isHotelUpgrade
+                      ? `🏨 Готелі на всю монополію (${groupBuildCheck.cellIds.length}× — ${groupBuildCheck.totalCost}₴)`
+                      : `+1 рівень на всю монополію (${groupBuildCheck.cellIds.length}× — ${groupBuildCheck.totalCost}₴)`}
+                  </button>
+                )}
               </>
             )}
 

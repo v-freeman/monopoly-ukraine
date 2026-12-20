@@ -1,11 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import {
   COLOR_GROUP_META,
+  ColorGroup,
+  getCellConfig,
+  getGroupCells,
   isTradableProperty,
+  ownsFullGroup,
   UKRAINE_BOARD,
 } from '@monopoly/shared';
-import { Handshake, RefreshCw, Ticket, X } from 'lucide-react';
+import { AlertTriangle, Handshake, RefreshCw, Sparkles, Ticket, X } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
+
+const ALL_GROUPS: ColorGroup[] = [
+  'brown',
+  'lightBlue',
+  'pink',
+  'orange',
+  'red',
+  'yellow',
+  'green',
+  'darkBlue',
+];
 
 export const TradeModal: React.FC = () => {
   const {
@@ -100,6 +115,52 @@ export const TradeModal: React.FC = () => {
       requestProps.length > 0 ||
       offerJailCards > 0 ||
       requestJailCards > 0);
+
+  // Value & monopoly impact summary
+  const calcPropNominal = (ids: number[]) =>
+    ids.reduce((sum, cid) => {
+      const cell = getCellConfig(UKRAINE_BOARD, cid);
+      const prop = game.properties[cid];
+      return (
+        sum +
+        (prop?.isMortgaged
+          ? cell.mortgageValue ?? Math.floor((cell.price ?? 0) / 2)
+          : cell.price ?? 0)
+      );
+    }, 0);
+
+  const myNominalTotal =
+    offerCash + calcPropNominal(offerProps) + offerJailCards * 50;
+  const partnerNominalTotal =
+    requestCash + calcPropNominal(requestProps) + requestJailCards * 50;
+  const nominalDiff = partnerNominalTotal - myNominalTotal;
+
+  const myNewMonopolies: ColorGroup[] = [];
+  const partnerNewMonopolies: ColorGroup[] = [];
+  if (partner && (offerProps.length > 0 || requestProps.length > 0)) {
+    const simOwners: Record<number, string | null> = {};
+    for (const [k, v] of Object.entries(game.properties)) {
+      simOwners[Number(k)] = v.ownerId;
+    }
+    for (const cid of offerProps) simOwners[cid] = partner.id;
+    for (const cid of requestProps) simOwners[cid] = me.id;
+
+    for (const group of ALL_GROUPS) {
+      const gCells = getGroupCells(UKRAINE_BOARD, group);
+      if (
+        !ownsFullGroup(game, UKRAINE_BOARD, me.id, group) &&
+        gCells.every((c) => simOwners[c.id] === me.id)
+      ) {
+        myNewMonopolies.push(group);
+      }
+      if (
+        !ownsFullGroup(game, UKRAINE_BOARD, partner.id, group) &&
+        gCells.every((c) => simOwners[c.id] === partner.id)
+      ) {
+        partnerNewMonopolies.push(group);
+      }
+    }
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -388,6 +449,64 @@ export const TradeModal: React.FC = () => {
                   )}
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Deal Value & Monopoly Impact Summary */}
+          {partner && canSubmit && (
+            <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-slate-400">Номінал угоди:</span>
+                  <span className="font-bold text-amber-200">
+                    Ви даєте ~{myNominalTotal} ₴
+                  </span>
+                  <span className="text-slate-500">↔</span>
+                  <span className="font-bold text-sky-200">
+                    Отримуєте ~{partnerNominalTotal} ₴
+                  </span>
+                </div>
+                <span
+                  className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full border ${
+                    nominalDiff > 0
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : nominalDiff < 0
+                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                        : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {nominalDiff > 0
+                    ? `+${nominalDiff} ₴ на вашу користь`
+                    : nominalDiff < 0
+                      ? `${nominalDiff} ₴ (доплата)`
+                      : 'Рівноцінний обмін'}
+                </span>
+              </div>
+
+              {myNewMonopolies.length > 0 && (
+                <div className="flex items-center gap-1.5 text-emerald-300 font-bold bg-emerald-500/10 border border-emerald-500/35 rounded-lg px-2.5 py-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Відкриває вам монополію:{' '}
+                    {myNewMonopolies
+                      .map((g) => COLOR_GROUP_META[g].name)
+                      .join(', ')}
+                  </span>
+                </div>
+              )}
+
+              {partnerNewMonopolies.length > 0 && (
+                <div className="flex items-center gap-1.5 text-amber-300 font-bold bg-amber-500/10 border border-amber-500/40 rounded-lg px-2.5 py-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Увага: відкриває монополію для {partner.name} (
+                    {partnerNewMonopolies
+                      .map((g) => COLOR_GROUP_META[g].name)
+                      .join(', ')}
+                    )!
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>

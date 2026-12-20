@@ -18,6 +18,7 @@ interface BoardCellProps {
   groupHighlight?: GroupHighlight;
   playersHere: Player[];
   isSelected: boolean;
+  isMissingTarget?: boolean;
   isSteppingHere?: boolean;
   isAuctionTarget: boolean;
   onSelect: (cellId: number) => void;
@@ -57,6 +58,7 @@ export const BoardCell: React.FC<BoardCellProps> = ({
   groupHighlight = 'none',
   playersHere,
   isSelected,
+  isMissingTarget = false,
   isSteppingHere = false,
   isAuctionTarget,
   onSelect,
@@ -150,11 +152,13 @@ export const BoardCell: React.FC<BoardCellProps> = ({
       className={`relative bg-slate-900/95 border flex flex-col items-center justify-center p-0.5 overflow-hidden select-none transition-all focus:outline-none ${
         isMonopoly ? 'border-2 z-10' : ''
       } ${
-        isSteppingHere
-          ? 'ring-2 ring-amber-300 z-20 bg-slate-800/95'
-          : isSelected
-            ? 'ring-2 ring-amber-400 z-20 bg-slate-800'
-            : 'hover:bg-slate-800/90'
+        isMissingTarget
+          ? 'ring-2 sm:ring-4 ring-sky-400 z-30 bg-sky-950/70 animate-pulse'
+          : isSteppingHere
+            ? 'ring-2 ring-amber-300 z-20 bg-slate-800/95'
+            : isSelected
+              ? 'ring-2 ring-amber-400 z-20 bg-slate-800'
+              : 'hover:bg-slate-800/90'
       } ${isAuctionTarget ? 'animate-pulse ring-2 ring-amber-300 z-20' : ''}`}
       title={`${cell.name}${cell.price ? ` (${cell.price} ₴)` : ''}${
         owner ? ` • Власник: ${owner.name}` : ''
@@ -184,6 +188,18 @@ export const BoardCell: React.FC<BoardCellProps> = ({
             backgroundColor: `${owner.color}0d`,
           }}
         />
+      )}
+      {isMissingTarget && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[25] flex items-start justify-end p-0.5 sm:p-1"
+          style={{
+            boxShadow: `inset 0 0 18px ${groupColor ?? '#38bdf8'}aa`,
+          }}
+        >
+          <span className="text-[10px] sm:text-sm leading-none drop-shadow">
+            🎯
+          </span>
+        </div>
       )}
       {/* Street Color Band + Building Indicators */}
       {groupColor && (

@@ -11,6 +11,8 @@ import { useGameStore } from './store/useGameStore';
 import { useBotRunner } from './hooks/useBotRunner';
 import { useTokenMovement } from './hooks/useTokenMovement';
 import { useOnlinePoller } from './hooks/useOnlinePoller';
+import { useTurnNotification } from './hooks/useTurnNotification';
+import { useTurnTimer } from './hooks/useTurnTimer';
 import { SetupScreen } from './components/SetupScreen';
 import { OnlineLobbyScreen } from './components/OnlineLobbyScreen';
 import { BoardGrid } from './components/Board/BoardGrid';
@@ -20,15 +22,19 @@ import { TradeModal } from './components/Modals/TradeModal';
 import { VictoryModal } from './components/Modals/VictoryModal';
 import { RulesModal } from './components/Modals/RulesModal';
 import { PlayerToken3D } from './components/Common/PlayerToken3D';
+import { ReactionsBar } from './components/Common/ReactionsBar';
 
 export const App: React.FC = () => {
   useTokenMovement();
   useOnlinePoller();
+  useTurnNotification();
+  useTurnTimer();
   useBotRunner();
 
   const {
     game,
     onlineLobby,
+    balanceDeltas,
     exitToMenu,
     soundEnabled,
     toggleSound,
@@ -107,6 +113,8 @@ export const App: React.FC = () => {
             </select>
           </div>
 
+          <ReactionsBar />
+
           <button
             type="button"
             onClick={openRulesModal}
@@ -147,7 +155,7 @@ export const App: React.FC = () => {
         {game.players.map((p, idx) => (
           <div
             key={p.id}
-            className={`min-w-0 flex items-center gap-1.5 px-2 py-1 rounded-xl text-xs border ${
+            className={`relative min-w-0 flex items-center gap-1.5 px-2 py-1 rounded-xl text-xs border ${
               p.isBankrupt
                 ? 'opacity-35 border-slate-800 bg-slate-950 line-through'
                 : idx === game.turnIndex
@@ -155,6 +163,20 @@ export const App: React.FC = () => {
                   : 'border-slate-800 bg-slate-900/80'
             }`}
           >
+            {balanceDeltas
+              .filter((d) => d.playerId === p.id)
+              .map((d) => (
+                <span
+                  key={d.id}
+                  className={`animate-money-badge pointer-events-none absolute -top-3.5 right-1 whitespace-nowrap text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border shadow z-30 ${
+                    d.amount > 0
+                      ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/60'
+                      : 'bg-rose-500/25 text-rose-300 border-rose-400/60'
+                  }`}
+                >
+                  {d.amount > 0 ? `+${d.amount}₴` : `${d.amount}₴`}
+                </span>
+              ))}
             <PlayerToken3D
               avatar={p.avatar}
               color={p.color}
@@ -174,7 +196,7 @@ export const App: React.FC = () => {
       </div>
 
       {/* Main Responsive Content: Desktop Side-by-Side / Mobile Stacked */}
-      <main className="flex-1 max-w-[1840px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 min-[1600px]:grid-cols-[minmax(0,1fr)_370px] gap-3 sm:gap-5 items-start">
+      <main className="flex-1 max-w-[1880px] w-full mx-auto p-2 sm:p-4 grid grid-cols-1 min-[1600px]:grid-cols-[minmax(0,1fr)_410px] gap-3 sm:gap-5 items-start">
         <div className="w-full flex flex-col items-center gap-3">
           <BoardGrid />
 

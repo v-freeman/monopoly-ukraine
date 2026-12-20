@@ -153,8 +153,11 @@ export const SetupScreen: React.FC = () => {
         <div className="bg-gradient-to-r from-sky-700 via-blue-700 to-amber-500 p-5 sm:p-7 text-white relative">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <span className="inline-block text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                Українське видання • Онлайн + PWA • v1.5.1
+              <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
+                <span>Українське видання • Онлайн + PWA • v1.6</span>
+                <span className="text-amber-200 normal-case tracking-normal font-extrabold">
+                  • by v-freeman
+                </span>
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Монополія: Міста України
@@ -499,6 +502,25 @@ export const SetupScreen: React.FC = () => {
                       <option value={1500}>1500 ₴ (Класика)</option>
                       <option value={2000}>2000 ₴ (Швидкий старт)</option>
                       <option value={1200}>1200 ₴ (Хардкор)</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2 flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800">
+                    <span>⏱️ Таймер ходу та аукціону</span>
+                    <select
+                      value={settings.turnTimerSeconds ?? 0}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          turnTimerSeconds: Number(e.target.value),
+                        })
+                      }
+                      className="bg-slate-800 border border-slate-700 rounded px-2 py-0.5 text-xs font-bold text-sky-300"
+                    >
+                      <option value={0}>Вимкнено (без ліміту)</option>
+                      <option value={45}>45 сек (динамічно)</option>
+                      <option value={60}>60 сек (стандарт)</option>
+                      <option value={90}>90 сек (спокійно)</option>
                     </select>
                   </div>
 

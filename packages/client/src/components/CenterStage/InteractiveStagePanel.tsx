@@ -89,22 +89,32 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
     : null;
 
   const containerWidthClass = fullWidth ? 'w-full' : 'w-full max-w-sm';
+  const selectedCell = getCellConfig(UKRAINE_BOARD, selectedCellId);
+  const isCardPrimaryCenter =
+    includeCardBanner &&
+    showCardBanner &&
+    Boolean(game.lastCard) &&
+    !isMoving &&
+    game.phase === 'MANAGEMENT' &&
+    (selectedCell.type === 'CHANCE' || selectedCell.type === 'CHEST');
 
   return (
     <div
-      className={`w-full flex flex-col items-center justify-center ${
+      className={`w-full flex flex-col items-center justify-center space-y-2.5 ${
         fullWidth ? 'space-y-3' : ''
       }`}
     >
-      {/* Drawn Card Banner on Mobile below board */}
-      {includeCardBanner && showCardBanner && game.lastCard && (
-        <div className="w-full bg-amber-500/15 border border-amber-400/40 rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-2">
-          <div className="text-xs">
-            <div className="font-extrabold text-amber-300">
-              🃏 {game.lastCard.deck === 'CHANCE' ? 'ШАНС' : 'СКАРБНИЦЯ'}:{' '}
+      {/* Drawn Chance / Chest Card centered right where the Property Card sits */}
+      {includeCardBanner && showCardBanner && game.lastCard && !isCardPrimaryCenter && (
+        <div
+          className={`${containerWidthClass} bg-gradient-to-b from-amber-500/20 to-slate-900/95 border-2 border-amber-400/60 rounded-xl px-3.5 py-2.5 shadow-xl flex items-start justify-between gap-2 text-center`}
+        >
+          <div className="flex-1 text-xs">
+            <div className="font-extrabold text-amber-300 uppercase tracking-wide">
+              {game.lastCard.deck === 'CHANCE' ? '❓ ШАНС' : '🎁 СКАРБНИЦЯ'}:{' '}
               {game.lastCard.title}
             </div>
-            <div className="text-slate-200 text-xs mt-0.5">
+            <div className="text-slate-100 text-xs mt-1 leading-snug">
               {game.lastCard.description}
             </div>
           </div>
@@ -114,13 +124,51 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
               dispatch({ type: 'DISMISS_CARD', playerId: currentPlayer.id })
             }
             className="text-slate-400 hover:text-white p-0.5 shrink-0"
+            title="Закрити картку"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {isMoving ? (
+      {isCardPrimaryCenter && game.lastCard ? (
+        <div
+          className={`${containerWidthClass} bg-slate-900/95 border-2 border-amber-400/75 rounded-xl shadow-2xl overflow-hidden text-center`}
+        >
+          <div
+            className={`px-3 py-2.5 flex items-center justify-between gap-2 ${
+              game.lastCard.deck === 'CHANCE'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950'
+                : 'bg-gradient-to-r from-sky-500 to-indigo-500 text-white'
+            }`}
+          >
+            <span className="w-5" />
+            <span className="text-xs sm:text-sm font-black uppercase tracking-wider">
+              {game.lastCard.deck === 'CHANCE'
+                ? '❓ Картка «Шанс»'
+                : '🎁 Громадська скарбниця'}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                dispatch({ type: 'DISMISS_CARD', playerId: currentPlayer.id })
+              }
+              className="p-0.5 rounded hover:bg-black/15 transition"
+              title="Закрити картку"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="p-4 sm:p-5 space-y-2.5">
+            <div className="text-base sm:text-lg font-extrabold text-amber-300 leading-snug">
+              {game.lastCard.title}
+            </div>
+            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
+              {game.lastCard.description}
+            </p>
+          </div>
+        </div>
+      ) : isMoving ? (
         <PropertyCardView
           game={game}
           cellId={selectedCellId}

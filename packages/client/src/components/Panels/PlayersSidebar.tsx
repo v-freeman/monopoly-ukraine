@@ -55,7 +55,9 @@ export const PlayersSidebar: React.FC = () => {
     myPlayerId,
     onlineLobby,
     selectedCellId,
+    balanceDeltas,
     selectCell,
+    setHighlightedCellIds,
     openTradeModal,
     toggleHostBotTakeover,
   } = useGameStore();
@@ -184,7 +186,21 @@ export const PlayersSidebar: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
+                  <div className="relative text-right shrink-0">
+                    {balanceDeltas
+                      .filter((d) => d.playerId === player.id)
+                      .map((d) => (
+                        <span
+                          key={d.id}
+                          className={`animate-money-badge pointer-events-none absolute -top-5 right-0 whitespace-nowrap text-[11px] font-extrabold px-1.5 py-0.5 rounded-full border shadow-lg z-20 ${
+                            d.amount > 0
+                              ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/60'
+                              : 'bg-rose-500/25 text-rose-300 border-rose-400/60'
+                          }`}
+                        >
+                          {d.amount > 0 ? `+${d.amount} ₴` : `${d.amount} ₴`}
+                        </span>
+                      ))}
                     <div className="text-sm font-extrabold text-emerald-400">
                       {player.balance} ₴
                     </div>
@@ -226,6 +242,7 @@ export const PlayersSidebar: React.FC = () => {
                   const nearSets: {
                     group: ColorGroup;
                     cells: CellConfig[];
+                    missingCell?: CellConfig;
                     hex: string;
                   }[] = [];
                   const groupedCellIds = new Set<number>();
@@ -248,9 +265,13 @@ export const PlayersSidebar: React.FC = () => {
                       totalInGroup.length >= 3 &&
                       ownedInGroup.length === totalInGroup.length - 1
                     ) {
+                      const missingCell = totalInGroup.find(
+                        (tc) => game.properties[tc.id]?.ownerId !== player.id
+                      );
                       nearSets.push({
                         group,
                         cells: ownedInGroup,
+                        missingCell,
                         hex: COLOR_GROUP_META[group].hex,
                       });
                       ownedInGroup.forEach((c) => groupedCellIds.add(c.id));
@@ -319,25 +340,43 @@ export const PlayersSidebar: React.FC = () => {
                         </div>
                       ))}
 
-                      {/* Near-Monopolies (2 of 3): dashed colored contour */}
+                      {/* Near-Monopolies (2 of 3): dashed colored contour (hover highlights missing city on board!) */}
                       {nearSets.map((set) => (
                         <div
                           key={`near-${set.group}`}
-                          title={`2 з 3 (${COLOR_GROUP_META[set.group].name}) — ще 1 місто до монополії`}
+                          onMouseEnter={() =>
+                            set.missingCell &&
+                            setHighlightedCellIds([set.missingCell.id])
+                          }
+                          onMouseLeave={() => setHighlightedCellIds([])}
+                          title={
+                            set.missingCell
+                              ? `2 з 3 (${COLOR_GROUP_META[set.group].name}) — бракує: ${set.missingCell.name}`
+                              : `2 з 3 (${COLOR_GROUP_META[set.group].name}) — ще 1 місто до монополії`
+                          }
                           style={{
                             borderColor: `${set.hex}d9`,
                             backgroundColor: `${set.hex}14`,
                             boxShadow: `0 0 8px ${set.hex}28`,
                           }}
-                          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg border-[1.5px] border-dashed"
+                          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg border-[1.5px] border-dashed transition hover:brightness-110"
                         >
                           {set.cells.map(renderChip)}
-                          <span
+                          <button
+                            type="button"
+                            onClick={() =>
+                              set.missingCell && selectCell(set.missingCell.id)
+                            }
+                            title={
+                              set.missingCell
+                                ? `Показати відсутнє місто: ${set.missingCell.name}`
+                                : undefined
+                            }
                             style={{ color: set.hex }}
-                            className="text-[9px] font-extrabold px-0.5 leading-none select-none opacity-95"
+                            className="text-[9px] font-extrabold px-1 py-0.5 rounded hover:bg-white/10 leading-none select-none opacity-95 transition"
                           >
                             2/3
-                          </span>
+                          </button>
                         </div>
                       ))}
 

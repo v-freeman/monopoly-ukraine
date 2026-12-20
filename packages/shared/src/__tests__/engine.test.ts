@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyGameAction,
   calculateRent,
+  canBuildGroupHouse,
   canBuildHouse,
   computeNextBotAction,
   createInitialGameState,
@@ -550,5 +551,79 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(state.properties[1].houses).toBe(3);
     expect(state.bankHotelsLeft).toBe(12);
     expect(state.bankHousesLeft).toBe(26);
+  });
+
+  it('supports BUILD_GROUP_HOUSE for upgrading an entire monopoly in one action', () => {
+    let state = createInitialGameState(
+      SAMPLE_PLAYERS,
+      { houseBuildLimit: 'ONE_PER_CELL' },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    // Give p-1 lightBlue monopoly (6, 8, 9), houseCost = 50 each -> 150 total
+    state.properties[6].ownerId = 'p-1';
+    state.properties[8].ownerId = 'p-1';
+    state.properties[9].ownerId = 'p-1';
+    state.phase = 'MANAGEMENT';
+
+    const check = canBuildGroupHouse(state, UKRAINE_BOARD, 'p-1', 'lightBlue');
+    expect(check.ok).toBe(true);
+    expect(check.cellIds).toEqual([6, 8, 9]);
+    expect(check.totalCost).toBe(150);
+
+    state = applyGameAction(state, {
+      type: 'BUILD_GROUP_HOUSE',
+      playerId: 'p-1',
+      group: 'lightBlue',
+    });
+    expect(state.properties[6].houses).toBe(1);
+    expect(state.properties[8].houses).toBe(1);
+    expect(state.properties[9].houses).toBe(1);
+    expect(state.players[0].balance).toBe(1350);
+    expect(state.bankHousesLeft).toBe(29);
+
+    // Blocked on same turn under ONE_PER_CELL
+    expect(canBuildGroupHouse(state, UKRAINE_BOARD, 'p-1', 'lightBlue').ok).toBe(
+      false
+    );
+  });
+
+  it('records SEND_REACTION and tracks GameStats (rent, trades, net worth history)', () => {
+    let state = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { turnTimerSeconds: 60 },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    expect(state.stats?.netWorthHistory.length).toBe(1);
+
+    // Send reaction from any non-bankrupt player
+    state = applyGameAction(state, {
+      type: 'SEND_REACTION',
+      playerId: 'p-2',
+      emoji: '🔥',
+      text: 'Гарний хід!',
+    });
+    expect(state.reactions?.length).toBe(1);
+    expect(state.reactions?.[0].text).toBe('Гарний хід!');
+
+    // Rent payment updates biggestRent and rentEarnedByCell
+    state.properties[3].ownerId = 'p-2'; // Чернівці (base rent 4 ₴)
+    state = applyGameAction(state, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [1, 2],
+    });
+    expect(state.stats?.biggestRent?.amount).toBe(4);
+    expect(state.stats?.biggestRent?.cellId).toBe(3);
+    expect(state.stats?.rentEarnedByCell[3]).toBe(4);
+
+    // End turn records net worth snapshot
+    state = applyGameAction(state, { type: 'END_TURN', playerId: 'p-1' });
+    expect(state.stats?.netWorthHistory.length).toBe(2);
   });
 });

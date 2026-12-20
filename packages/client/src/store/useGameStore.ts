@@ -33,6 +33,13 @@ export interface TokenMovement {
   stepDurationMs: number;
 }
 
+export interface BalanceDelta {
+  id: string;
+  playerId: string;
+  amount: number;
+  createdAt: number;
+}
+
 export function canControlPlayer(
   game: GameState | null,
   myPlayerId: string | null,
@@ -173,7 +180,11 @@ interface GameStore {
   game: GameState | null;
   hasSavedGame: boolean;
   selectedCellId: number;
+  highlightedCellIds: number[];
   movingToken: TokenMovement | null;
+  diceRollSeq: number;
+  balanceDeltas: BalanceDelta[];
+  turnSecondsLeft: number | null;
   isTradeModalOpen: boolean;
   isCounterTradeMode: boolean;
   tradePartnerId: string | null;
@@ -239,6 +250,8 @@ interface GameStore {
   advanceTokenStep: () => void;
   finishTokenMovement: () => void;
   selectCell: (cellId: number) => void;
+  setHighlightedCellIds: (cellIds: number[]) => void;
+  setTurnSecondsLeft: (seconds: number | null) => void;
   openTradeModal: (partnerId?: string) => void;
   openCounterTradeModal: () => void;
   closeTradeModal: () => void;
@@ -305,6 +318,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       } else if (
         actionType === 'BUY_PROPERTY' ||
         actionType === 'BUILD_HOUSE' ||
+        actionType === 'BUILD_GROUP_HOUSE' ||
         actionType === 'ACCEPT_TRADE'
       ) {
         soundFX.playBuy();
@@ -328,12 +342,52 @@ export const useGameStore = create<GameStore>((set, get) => {
       persistGame(next);
     }
 
+    const now = Date.now();
+    const newDeltas: BalanceDelta[] = [];
+    if (prev && prev.roomId === next.roomId) {
+      for (const nextPlayer of next.players) {
+        const prevPlayer = prev.players.find((p) => p.id === nextPlayer.id);
+        if (prevPlayer && nextPlayer.balance !== prevPlayer.balance) {
+          const diff = nextPlayer.balance - prevPlayer.balance;
+          newDeltas.push({
+            id: `delta-${now}-${nextPlayer.id}-${Math.random().toString(36).slice(2, 6)}`,
+            playerId: nextPlayer.id,
+            amount: diff,
+            createdAt: now,
+          });
+        }
+      }
+    }
+
+    const isDiceRollAction =
+      actionType === 'ROLL_DICE' || actionType === 'ROLL_TURN_ORDER';
+    const nextDiceRollSeq = isDiceRollAction
+      ? get().diceRollSeq + 1
+      : get().diceRollSeq;
+
+    const existingDeltas = get().balanceDeltas.filter(
+      (d) => now - d.createdAt < 2000
+    );
+    const mergedDeltas =
+      newDeltas.length > 0 ? [...existingDeltas, ...newDeltas] : existingDeltas;
+
     set({
       game: next,
       hasSavedGame: next.mode === 'LOCAL' ? true : get().hasSavedGame,
       selectedCellId: nextSelectedCell,
       movingToken: nextMovingToken,
+      diceRollSeq: nextDiceRollSeq,
+      balanceDeltas: mergedDeltas,
     });
+
+    if (newDeltas.length > 0 && typeof window !== 'undefined') {
+      const addedIds = new Set(newDeltas.map((d) => d.id));
+      window.setTimeout(() => {
+        set((state) => ({
+          balanceDeltas: state.balanceDeltas.filter((d) => !addedIds.has(d.id)),
+        }));
+      }, 1950);
+    }
   }
 
   function ensureSocketBound(): TypedSocket {
@@ -405,7 +459,11 @@ export const useGameStore = create<GameStore>((set, get) => {
     game: null,
     hasSavedGame: Boolean(loadSavedGame()),
     selectedCellId: 0,
+    highlightedCellIds: [],
     movingToken: null,
+    diceRollSeq: 0,
+    balanceDeltas: [],
+    turnSecondsLeft: null,
     isTradeModalOpen: false,
     isCounterTradeMode: false,
     tradePartnerId: null,
@@ -1249,6 +1307,10 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     selectCell: (cellId) => set({ selectedCellId: cellId }),
+
+    setHighlightedCellIds: (cellIds) => set({ highlightedCellIds: cellIds }),
+
+    setTurnSecondsLeft: (seconds) => set({ turnSecondsLeft: seconds }),
 
     openTradeModal: (partnerId) =>
       set({

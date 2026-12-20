@@ -457,6 +457,25 @@ export const OnlineLobbyScreen: React.FC = () => {
                   </select>
                 </div>
 
+                <div className="sm:col-span-2 flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                  <span>⏱️ Таймер ходу й аукціону</span>
+                  <select
+                    disabled={!isHost}
+                    value={onlineLobby.settings.turnTimerSeconds ?? 0}
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        turnTimerSeconds: Number(e.target.value),
+                      })
+                    }
+                    className="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-xs font-bold text-sky-300 disabled:opacity-70"
+                  >
+                    <option value={0}>Вимкнено</option>
+                    <option value={45}>45 сек</option>
+                    <option value={60}>60 сек</option>
+                    <option value={90}>90 сек</option>
+                  </select>
+                </div>
+
                 <div className="sm:col-span-2 bg-slate-900/80 px-2.5 py-2 rounded-lg border border-slate-800 space-y-1.5">
                   <div className="font-semibold text-slate-300">
                     🏗️ Купівля будинків:

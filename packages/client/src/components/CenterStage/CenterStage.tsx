@@ -6,24 +6,16 @@ import {
 } from '@monopoly/shared';
 import {
   ArrowDown,
+  Clock,
   Dices,
   Gavel,
   Handshake,
   KeyRound,
-  X,
 } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
+import { Dice3D } from '../Common/Dice3D';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 import { InteractiveStagePanel } from './InteractiveStagePanel';
-
-const DICE_DOTS: Record<number, string> = {
-  1: '⚀',
-  2: '⚁',
-  3: '⚂',
-  4: '⚃',
-  5: '⚄',
-  6: '⚅',
-};
 
 export const CenterStage: React.FC = () => {
   const {
@@ -31,6 +23,9 @@ export const CenterStage: React.FC = () => {
     myPlayerId,
     selectedCellId,
     movingToken,
+    diceRollSeq,
+    balanceDeltas,
+    turnSecondsLeft,
     dispatch,
     finishTokenMovement,
     openTradeModal,
@@ -50,13 +45,6 @@ export const CenterStage: React.FC = () => {
     ? COLOR_GROUP_META[inspectedCell.group].hex
     : null;
   const isMoving = Boolean(movingToken);
-
-  const showCardBanner =
-    Boolean(game.lastCard) &&
-    (!movingToken ||
-      movingToken.path
-        .slice(1, movingToken.stepIndex + 1)
-        .some((c, idx) => c === movingToken.path[idx]));
 
   return (
     <div
@@ -81,69 +69,59 @@ export const CenterStage: React.FC = () => {
                 </span>
               )}
             </div>
-            <div className="text-[11px] md:text-sm font-bold text-emerald-400">
-              {currentPlayer.balance} ₴
+            <div className="relative text-[11px] md:text-sm font-bold text-emerald-400 flex items-center gap-1.5">
+              <span>{currentPlayer.balance} ₴</span>
+              {balanceDeltas
+                .filter((d) => d.playerId === currentPlayer.id)
+                .map((d) => (
+                  <span
+                    key={d.id}
+                    className={`animate-money-badge pointer-events-none text-[10px] md:text-xs font-extrabold px-1.5 py-0.5 rounded-full border shadow-sm ${
+                      d.amount > 0
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+                        : 'bg-rose-500/20 text-rose-300 border-rose-400/50'
+                    }`}
+                  >
+                    {d.amount > 0 ? `+${d.amount} ₴` : `${d.amount} ₴`}
+                  </span>
+                ))}
               {currentPlayer.inJail && (
-                <span className="ml-1.5 text-amber-400">• У В’язниці</span>
+                <span className="text-amber-400">• У В’язниці</span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Desktop Dice Display */}
-        {game.lastDice && (
-          <div className="hidden md:flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl">
-            <span className="text-5xl leading-none text-white">
-              {DICE_DOTS[game.lastDice[0]]}
-            </span>
-            <span className="text-5xl leading-none text-white">
-              {DICE_DOTS[game.lastDice[1]]}
-            </span>
-            <span className="text-base font-extrabold text-amber-300 ml-1">
-              ={game.lastDice[0] + game.lastDice[1]}
-            </span>
-          </div>
-        )}
+        {/* Turn Timer + Desktop 3D Dice Display */}
+        <div className="flex items-center gap-2 shrink-0">
+          {turnSecondsLeft !== null && (
+            <div
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-extrabold tabular-nums ${
+                turnSecondsLeft <= 10
+                  ? 'bg-rose-950/90 border-rose-500 text-rose-300 animate-pulse'
+                  : turnSecondsLeft <= 20
+                    ? 'bg-amber-950/80 border-amber-500/70 text-amber-300'
+                    : 'bg-slate-800/90 border-slate-700 text-sky-300'
+              }`}
+              title="Залишок часу на дію"
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>{turnSecondsLeft}с</span>
+            </div>
+          )}
+
+          {game.lastDice && (
+            <div className="hidden md:flex shrink-0">
+              <Dice3D dice={game.lastDice} rollSeq={diceRollSeq} size="md" />
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Desktop Drawn Card Banner */}
-      {showCardBanner && game.lastCard && (
-        <div className="hidden md:flex my-1.5 bg-amber-500/15 border border-amber-400/40 rounded-xl px-3 py-2 items-start justify-between gap-2">
-          <div className="text-xs">
-            <div className="font-extrabold text-amber-300">
-              🃏 {game.lastCard.deck === 'CHANCE' ? 'ШАНС' : 'СКАРБНИЦЯ'}:{' '}
-              {game.lastCard.title}
-            </div>
-            <div className="text-slate-200 text-[11px] mt-0.5">
-              {game.lastCard.description}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              dispatch({ type: 'DISMISS_CARD', playerId: currentPlayer.id })
-            }
-            className="text-slate-400 hover:text-white p-0.5"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* MOBILE Center Hub (< md): Clean Dice + Current Cell Badge (Full Card sits below board!) */}
+      {/* MOBILE Center Hub (< md): Clean 3D Dice + Current Cell Badge (Full Card sits below board!) */}
       <div className="flex md:hidden flex-1 flex-col items-center justify-center gap-2 py-1 text-center">
         {game.lastDice ? (
-          <div className="inline-flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3.5 py-1.5 rounded-xl shadow">
-            <span className="text-4xl leading-none text-white">
-              {DICE_DOTS[game.lastDice[0]]}
-            </span>
-            <span className="text-4xl leading-none text-white">
-              {DICE_DOTS[game.lastDice[1]]}
-            </span>
-            <span className="text-sm font-extrabold text-amber-300 ml-0.5">
-              ={game.lastDice[0] + game.lastDice[1]}
-            </span>
-          </div>
+          <Dice3D dice={game.lastDice} rollSeq={diceRollSeq} size="sm" />
         ) : (
           <div className="text-xs font-semibold text-slate-400">
             🎲 Натисніть «Кинути кубики», щоб розпочати хід
@@ -204,7 +182,7 @@ export const CenterStage: React.FC = () => {
 
       {/* DESKTOP Middle Interactive Stage (>= md) */}
       <div className="hidden md:flex flex-1 items-center justify-center py-1.5">
-        <InteractiveStagePanel fullWidth={false} includeCardBanner={false} />
+        <InteractiveStagePanel fullWidth={false} includeCardBanner={true} />
       </div>
 
       {/* Bottom Row: Primary Turn Controls */}
@@ -256,7 +234,7 @@ export const CenterStage: React.FC = () => {
             )}
 
             {game.phase === 'JAIL_DECISION' && (
-              <>
+              <div className="w-full md:w-[80%] mx-auto flex items-center justify-center gap-1.5 md:gap-2.5">
                 <button
                   type="button"
                   onClick={() =>
@@ -275,9 +253,9 @@ export const CenterStage: React.FC = () => {
                       playerId: currentPlayer.id,
                     })
                   }
-                  className="inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 disabled:opacity-35 text-slate-950 font-bold text-[11px] md:text-xs py-2 md:py-2.5 px-2.5 md:px-3 rounded-xl transition"
+                  className="flex-1 inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 disabled:opacity-35 text-slate-950 font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl shadow transition"
                 >
-                  50 ₴
+                  Штраф 50 ₴
                 </button>
                 {currentPlayer.jailFreeCards > 0 && (
                   <button
@@ -288,12 +266,12 @@ export const CenterStage: React.FC = () => {
                         playerId: currentPlayer.id,
                       })
                     }
-                    className="inline-flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] md:text-xs py-2 md:py-2.5 px-2.5 md:px-3 rounded-xl transition"
+                    className="flex-1 inline-flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl shadow transition"
                   >
-                    <KeyRound className="w-3.5 h-3.5" /> Картка
+                    <KeyRound className="w-3.5 h-3.5 shrink-0" /> Картка
                   </button>
                 )}
-              </>
+              </div>
             )}
 
             {game.phase === 'ROLL_DICE' && (
@@ -310,7 +288,7 @@ export const CenterStage: React.FC = () => {
             )}
 
             {game.phase === 'BUY_DECISION' && (
-              <>
+              <div className="w-full md:w-[80%] mx-auto grid grid-cols-2 gap-1.5 md:gap-2.5">
                 <button
                   type="button"
                   disabled={currentPlayer.balance < (currentCell.price ?? 0)}
@@ -320,7 +298,7 @@ export const CenterStage: React.FC = () => {
                       playerId: currentPlayer.id,
                     })
                   }
-                  className="flex-1 inline-flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-35 text-slate-950 font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl shadow transition"
+                  className="w-full inline-flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-35 text-slate-950 font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl shadow transition"
                 >
                   Купити ({currentCell.price}₴)
                 </button>
@@ -332,20 +310,20 @@ export const CenterStage: React.FC = () => {
                       playerId: currentPlayer.id,
                     })
                   }
-                  className="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl transition"
+                  className="w-full inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl transition"
                 >
                   <Gavel className="w-3.5 h-3.5 md:w-4 md:h-4" />
                   {game.settings.enableAuctions ? 'Аукціон' : 'Пас'}
                 </button>
-              </>
+              </div>
             )}
 
             {game.phase === 'MANAGEMENT' && (
-              <>
+              <div className="w-full md:w-[80%] mx-auto grid grid-cols-2 gap-1.5 md:gap-2.5">
                 <button
                   type="button"
                   onClick={() => openTradeModal()}
-                  className="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl transition"
+                  className="w-full inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-[11px] md:text-sm py-2 md:py-2.5 px-2.5 md:px-4 rounded-xl transition"
                 >
                   <Handshake className="w-3.5 h-3.5 md:w-4 md:h-4" /> Обмін
                 </button>
@@ -354,13 +332,13 @@ export const CenterStage: React.FC = () => {
                   onClick={() =>
                     dispatch({ type: 'END_TURN', playerId: currentPlayer.id })
                   }
-                  className="flex-1 sm:flex-initial md:min-w-[170px] inline-flex items-center justify-center gap-1 bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-3 md:px-6 rounded-xl shadow transition"
+                  className="w-full inline-flex items-center justify-center gap-1 bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-extrabold text-[11px] md:text-sm py-2 md:py-2.5 px-3 md:px-6 rounded-xl shadow transition"
                 >
                   {game.canRollAgain && !currentPlayer.inJail
                     ? '🎲 Кинути ще раз!'
                     : 'Завершити хід →'}
                 </button>
-              </>
+              </div>
             )}
           </div>
         ) : (
