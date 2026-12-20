@@ -7,6 +7,7 @@ import {
   COLOR_GROUP_META,
   GameState,
   getCellConfig,
+  getHousesForHotel,
   getUnmortgageCost,
   hasUnmortgagedMonopoly,
   UKRAINE_BOARD,
@@ -66,6 +67,7 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
       ? canUnmortgageProperty(game, UKRAINE_BOARD, activePlayer.id, cell.id)
       : { ok: false };
 
+  const housesForHotel = getHousesForHotel(game);
   const isMonopoly =
     owner && cell.group
       ? hasUnmortgagedMonopoly(game, UKRAINE_BOARD, owner.id, cell.group)
@@ -154,7 +156,15 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
               { label: 'З 1 будинком', val: cell.rent[1], active: prop?.houses === 1 },
               { label: 'З 2 будинками', val: cell.rent[2], active: prop?.houses === 2 },
               { label: 'З 3 будинками', val: cell.rent[3], active: prop?.houses === 3 },
-              { label: 'З 4 будинками', val: cell.rent[4], active: prop?.houses === 4 },
+              ...(housesForHotel >= 4
+                ? [
+                    {
+                      label: 'З 4 будинками',
+                      val: cell.rent[4],
+                      active: prop?.houses === 4,
+                    },
+                  ]
+                : []),
               { label: '🏨 З ГОТЕЛЕМ', val: cell.rent[5], active: prop?.houses === 5 },
             ].map((row, idx) => (
               <div
@@ -213,7 +223,7 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
                   className="inline-flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 text-white font-bold text-xs sm:text-[11px] py-2 sm:py-1.5 px-2 rounded-lg transition"
                 >
                   <Building2 className="w-3.5 h-3.5 shrink-0" />
-                  {prop.houses === 4 ? 'Готель' : '+Будинок'} ({cell.houseCost}₴)
+                  {prop.houses === housesForHotel ? 'Готель' : '+Будинок'} ({cell.houseCost}₴)
                 </button>
 
                 <button

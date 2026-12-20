@@ -4,13 +4,14 @@ import {
   isTradableProperty,
   UKRAINE_BOARD,
 } from '@monopoly/shared';
-import { Handshake, X } from 'lucide-react';
+import { Handshake, RefreshCw, Ticket, X } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
 
 export const TradeModal: React.FC = () => {
   const {
     game,
     isTradeModalOpen,
+    isCounterTradeMode,
     tradePartnerId,
     closeTradeModal,
     dispatch,
@@ -21,9 +22,29 @@ export const TradeModal: React.FC = () => {
   const [requestCash, setRequestCash] = useState<number>(0);
   const [offerProps, setOfferProps] = useState<number[]>([]);
   const [requestProps, setRequestProps] = useState<number[]>([]);
+  const [offerJailCards, setOfferJailCards] = useState<number>(0);
+  const [requestJailCards, setRequestJailCards] = useState<number>(0);
+
+  const activeTrade =
+    isCounterTradeMode && game?.phase === 'TRADE_OFFER'
+      ? game.activeTrade
+      : null;
 
   useEffect(() => {
     if (!game || !isTradeModalOpen) return;
+
+    if (isCounterTradeMode && game.phase === 'TRADE_OFFER' && game.activeTrade) {
+      const t = game.activeTrade;
+      setPartnerId(t.fromPlayerId);
+      setOfferCash(t.requestCash);
+      setRequestCash(t.offerCash);
+      setOfferProps([...t.requestPropertyIds]);
+      setRequestProps([...t.offerPropertyIds]);
+      setOfferJailCards(t.requestJailCards);
+      setRequestJailCards(t.offerJailCards);
+      return;
+    }
+
     const activePlayer = game.players[game.turnIndex];
     const validPartners = game.players.filter(
       (p) => !p.isBankrupt && p.id !== activePlayer.id
@@ -37,11 +58,16 @@ export const TradeModal: React.FC = () => {
     setRequestCash(0);
     setOfferProps([]);
     setRequestProps([]);
-  }, [game, isTradeModalOpen, tradePartnerId]);
+    setOfferJailCards(0);
+    setRequestJailCards(0);
+  }, [game, isTradeModalOpen, isCounterTradeMode, tradePartnerId]);
 
   if (!game || !isTradeModalOpen) return null;
 
-  const me = game.players[game.turnIndex];
+  const me = activeTrade
+    ? game.players.find((p) => p.id === activeTrade.toPlayerId) ??
+      game.players[game.turnIndex]
+    : game.players[game.turnIndex];
   const partners = game.players.filter((p) => !p.isBankrupt && p.id !== me.id);
   const partner = partners.find((p) => p.id === partnerId);
 
@@ -71,13 +97,15 @@ export const TradeModal: React.FC = () => {
     (offerCash > 0 ||
       requestCash > 0 ||
       offerProps.length > 0 ||
-      requestProps.length > 0);
+      requestProps.length > 0 ||
+      offerJailCards > 0 ||
+      requestJailCards > 0);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!partner || !canSubmit) return;
     dispatch({
-      type: 'PROPOSE_TRADE',
+      type: activeTrade ? 'COUNTER_TRADE' : 'PROPOSE_TRADE',
       playerId: me.id,
       offer: {
         toPlayerId: partner.id,
@@ -85,8 +113,8 @@ export const TradeModal: React.FC = () => {
         requestCash,
         offerPropertyIds: offerProps,
         requestPropertyIds: requestProps,
-        offerJailCards: 0,
-        requestJailCards: 0,
+        offerJailCards,
+        requestJailCards,
       },
     });
     closeTradeModal();
@@ -100,8 +128,17 @@ export const TradeModal: React.FC = () => {
       >
         <div className="flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800">
           <h3 className="font-extrabold text-sm sm:text-base text-white flex items-center gap-2">
-            <Handshake className="w-5 h-5 text-sky-400" />
-            Конструктор угоди обміну
+            {activeTrade ? (
+              <>
+                <RefreshCw className="w-5 h-5 text-amber-400" />
+                Зустрічна пропозиція обміну
+              </>
+            ) : (
+              <>
+                <Handshake className="w-5 h-5 text-sky-400" />
+                Конструктор угоди обміну
+              </>
+            )}
           </h3>
           <button
             type="button"
@@ -118,26 +155,33 @@ export const TradeModal: React.FC = () => {
             <span className="text-xs font-semibold text-slate-400">
               Партнер для угоди:
             </span>
-            <div className="flex flex-wrap gap-1.5">
-              {partners.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    setPartnerId(p.id);
-                    setRequestProps([]);
-                    setRequestCash(0);
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
-                    p.id === partnerId
-                      ? 'bg-sky-600 border-sky-400 text-white'
-                      : 'bg-slate-800 border-slate-700 text-slate-300'
-                  }`}
-                >
-                  {p.name} ({p.balance} ₴)
-                </button>
-              ))}
-            </div>
+            {activeTrade && partner ? (
+              <span className="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/20 border border-amber-400/60 text-amber-200">
+                {partner.name} ({partner.balance} ₴)
+              </span>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {partners.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setPartnerId(p.id);
+                      setRequestProps([]);
+                      setRequestCash(0);
+                      setRequestJailCards(0);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                      p.id === partnerId
+                        ? 'bg-sky-600 border-sky-400 text-white'
+                        : 'bg-slate-800 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {p.name} ({p.balance} ₴)
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {partner && (
@@ -165,6 +209,44 @@ export const TradeModal: React.FC = () => {
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-bold text-emerald-400"
                   />
                 </div>
+
+                {/* Jail Free Cards Counter (Offer) */}
+                <div className="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5 text-xs text-amber-200 font-semibold min-w-0">
+                    <Ticket className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="truncate">
+                      Вихід із В’язниці (є: {me.jailFreeCards})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={offerJailCards <= 0}
+                      onClick={() =>
+                        setOfferJailCards((v) => Math.max(0, v - 1))
+                      }
+                      className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white font-bold text-xs flex items-center justify-center"
+                    >
+                      −
+                    </button>
+                    <span className="w-5 text-center text-xs font-extrabold text-amber-300">
+                      {offerJailCards}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={offerJailCards >= me.jailFreeCards}
+                      onClick={() =>
+                        setOfferJailCards((v) =>
+                          Math.min(me.jailFreeCards, v + 1)
+                        )
+                      }
+                      className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white font-bold text-xs flex items-center justify-center"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
                 <div className="space-y-1">
                   <div className="text-xs text-slate-400">
                     Ваші вільні від забудови міста:
@@ -230,6 +312,44 @@ export const TradeModal: React.FC = () => {
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-bold text-emerald-400"
                   />
                 </div>
+
+                {/* Jail Free Cards Counter (Request) */}
+                <div className="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5 text-xs text-amber-200 font-semibold min-w-0">
+                    <Ticket className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span className="truncate">
+                      Вихід із В’язниці (є: {partner.jailFreeCards})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={requestJailCards <= 0}
+                      onClick={() =>
+                        setRequestJailCards((v) => Math.max(0, v - 1))
+                      }
+                      className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white font-bold text-xs flex items-center justify-center"
+                    >
+                      −
+                    </button>
+                    <span className="w-5 text-center text-xs font-extrabold text-amber-300">
+                      {requestJailCards}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={requestJailCards >= partner.jailFreeCards}
+                      onClick={() =>
+                        setRequestJailCards((v) =>
+                          Math.min(partner.jailFreeCards, v + 1)
+                        )
+                      }
+                      className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-white font-bold text-xs flex items-center justify-center"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
                 <div className="space-y-1">
                   <div className="text-xs text-slate-400">
                     Ділянки {partner.name}:
@@ -283,9 +403,13 @@ export const TradeModal: React.FC = () => {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="px-5 py-2 rounded-xl text-xs font-extrabold bg-sky-500 hover:bg-sky-400 disabled:opacity-35 text-slate-950"
+            className={`px-5 py-2 rounded-xl text-xs font-extrabold disabled:opacity-35 text-slate-950 ${
+              activeTrade
+                ? 'bg-amber-400 hover:bg-amber-300'
+                : 'bg-sky-500 hover:bg-sky-400'
+            }`}
           >
-            Надіслати пропозицію
+            {activeTrade ? 'Надіслати зустрічну' : 'Надіслати пропозицію'}
           </button>
         </div>
       </form>

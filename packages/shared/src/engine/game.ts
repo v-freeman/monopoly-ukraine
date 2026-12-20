@@ -11,13 +11,14 @@ import {
   PropertyState,
   TradeOffer,
 } from '../types';
-import { getCellConfig, isBuyableCell, UKRAINE_BOARD } from '../config';
+import { getCellConfig, getGroupCells, isBuyableCell, UKRAINE_BOARD } from '../config';
 import {
   calculateRent,
   canBuildHouse,
   canMortgageProperty,
   canSellHouse,
   canUnmortgageProperty,
+  getHousesForHotel,
   getUnmortgageCost,
   isTradableProperty,
 } from './helpers';
@@ -31,6 +32,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   houseBuildMode: 'ANYWHERE',
   houseBuildLimit: 'ONE_PER_CELL',
   jailRentRule: 'COLLECT',
+  fastMode: false,
 };
 
 function shuffle<T>(arr: T[]): T[] {
@@ -100,6 +102,55 @@ export function createInitialGameState(
     }
   }
 
+  const initialLogs: GameLogEntry[] = [
+    makeLog(
+      1,
+      skipTurnOrderRoll
+        ? `Партію розпочато! Першим ходить ${players[0].name}.`
+        : `🎲 Жеребкування черговості ходів! Кидайте кубики — у кого більше, той ходить першим.`,
+      'info'
+    ),
+  ];
+
+  // Fast Mode: deal 2-3 random starter streets to each player (never completing a full monopoly on turn 0)
+  if (settings.fastMode) {
+    const perPlayerCount = players.length <= 4 ? 3 : 2;
+    const pool = shuffle(board.cells.filter((c) => c.type === 'STREET'));
+    const grantedByPlayer: Record<string, string[]> = {};
+    for (const p of players) {
+      grantedByPlayer[p.id] = [];
+    }
+
+    for (let round = 0; round < perPlayerCount; round++) {
+      for (const p of players) {
+        const pickIdx = pool.findIndex((cell) => {
+          if (!cell.group) return true;
+          const groupCells = getGroupCells(board, cell.group);
+          const alreadyOwnedInGroup = groupCells.filter(
+            (gc) => properties[gc.id]?.ownerId === p.id
+          ).length;
+          return alreadyOwnedInGroup < groupCells.length - 1;
+        });
+        if (pickIdx !== -1) {
+          const [picked] = pool.splice(pickIdx, 1);
+          properties[picked.id].ownerId = p.id;
+          grantedByPlayer[p.id].push(picked.shortName);
+        }
+      }
+    }
+
+    const summary = players
+      .map((p) => `${p.name}: ${grantedByPlayer[p.id].join(', ')}`)
+      .join(' • ');
+    initialLogs.unshift(
+      makeLog(
+        1,
+        `⚡ Швидка партія (готель після 3 будинків)! Стартові міста — ${summary}.`,
+        'property'
+      )
+    );
+  }
+
   return {
     roomId,
     mode,
@@ -139,15 +190,7 @@ export function createInitialGameState(
     activeAuction: null,
     activeTrade: null,
     winnerId: null,
-    logs: [
-      makeLog(
-        1,
-        skipTurnOrderRoll
-          ? `Партію розпочато! Першим ходить ${players[0].name}.`
-          : `🎲 Жеребкування черговості ходів! Кидайте кубики — у кого більше, той ходить першим.`,
-        'info'
-      ),
-    ],
+    logs: initialLogs,
   };
 }
 
@@ -1052,10 +1095,11 @@ export function applyGameAction(
       }
       state.builtCellIdsThisTurn.push(action.cellId);
 
-      if (prop.houses === 4) {
+      const housesForHotel = getHousesForHotel(state);
+      if (prop.houses === housesForHotel) {
         prop.houses = 5;
         state.bankHotelsLeft -= 1;
-        state.bankHousesLeft += 4;
+        state.bankHousesLeft += housesForHotel;
         addLog(
           state,
           `🏨 ${currentPlayer.name} відкриває ГОТЕЛЬ у місті «${cell.name}» (-${cost} ₴)!`,
@@ -1090,10 +1134,11 @@ export function applyGameAction(
       const prop = state.properties[action.cellId];
       const refund = Math.floor((cell.houseCost ?? 0) / 2);
 
+      const housesForHotel = getHousesForHotel(state);
       if (prop.houses === 5) {
-        prop.houses = 4;
+        prop.houses = housesForHotel;
         state.bankHotelsLeft += 1;
-        state.bankHousesLeft = Math.max(0, state.bankHousesLeft - 4);
+        state.bankHousesLeft = Math.max(0, state.bankHousesLeft - housesForHotel);
         currentPlayer.balance += refund;
         addLog(
           state,
@@ -1223,10 +1268,13 @@ export function applyGameAction(
       if (!debtor) return prevState;
 
       // Liquidate all buildings at 50%
+      const housesForHotel = getHousesForHotel(state);
       for (const cell of board.cells) {
         const prop = state.properties[cell.id];
         if (!prop || prop.ownerId !== debtor.id || prop.houses <= 0) continue;
-        const refund = prop.houses * Math.floor((cell.houseCost ?? 0) / 2);
+        const effectiveBuilds =
+          prop.houses === 5 ? housesForHotel + 1 : prop.houses;
+        const refund = effectiveBuilds * Math.floor((cell.houseCost ?? 0) / 2);
         if (prop.houses === 5) {
           state.bankHotelsLeft += 1;
         } else {
@@ -1345,6 +1393,7 @@ export function applyGameAction(
         requestPropertyIds: [...new Set(requestPropertyIds)],
         offerJailCards,
         requestJailCards,
+        counterCount: 0,
       };
 
       state.activeTrade = trade;
@@ -1352,6 +1401,98 @@ export function applyGameAction(
       addLog(
         state,
         `🤝 ${currentPlayer.name} пропонує угоду обміну гравцю ${partner.name}.`,
+        'trade'
+      );
+      return state;
+    }
+
+    case 'COUNTER_TRADE': {
+      const prevTrade = state.activeTrade;
+      if (
+        state.phase !== 'TRADE_OFFER' ||
+        !prevTrade ||
+        action.playerId !== prevTrade.toPlayerId
+      ) {
+        return prevState;
+      }
+
+      const {
+        toPlayerId,
+        offerCash,
+        requestCash,
+        offerPropertyIds,
+        requestPropertyIds,
+        offerJailCards,
+        requestJailCards,
+      } = action.offer;
+
+      // Counter-offer must be directed back to the player who sent the previous offer
+      if (toPlayerId !== prevTrade.fromPlayerId) {
+        return prevState;
+      }
+
+      const sender = getPlayerById(state, action.playerId);
+      const partner = getPlayerById(state, toPlayerId);
+      if (
+        !sender ||
+        sender.isBankrupt ||
+        !partner ||
+        partner.isBankrupt ||
+        sender.id === partner.id ||
+        offerCash < 0 ||
+        requestCash < 0 ||
+        offerJailCards < 0 ||
+        requestJailCards < 0
+      ) {
+        return prevState;
+      }
+
+      if (
+        sender.balance < offerCash ||
+        partner.balance < requestCash ||
+        sender.jailFreeCards < offerJailCards ||
+        partner.jailFreeCards < requestJailCards
+      ) {
+        return prevState;
+      }
+
+      const validOffered = offerPropertyIds.every((cid) =>
+        isTradableProperty(state, board, sender.id, cid)
+      );
+      const validRequested = requestPropertyIds.every((cid) =>
+        isTradableProperty(state, board, partner.id, cid)
+      );
+      if (!validOffered || !validRequested) {
+        return prevState;
+      }
+
+      const hasAnything =
+        offerCash > 0 ||
+        requestCash > 0 ||
+        offerPropertyIds.length > 0 ||
+        requestPropertyIds.length > 0 ||
+        offerJailCards > 0 ||
+        requestJailCards > 0;
+      if (!hasAnything) return prevState;
+
+      const counterTrade: TradeOffer = {
+        id: `trade-${Date.now()}`,
+        fromPlayerId: sender.id,
+        toPlayerId: partner.id,
+        offerCash,
+        requestCash,
+        offerPropertyIds: [...new Set(offerPropertyIds)],
+        requestPropertyIds: [...new Set(requestPropertyIds)],
+        offerJailCards,
+        requestJailCards,
+        counterCount: (prevTrade.counterCount ?? 0) + 1,
+      };
+
+      state.activeTrade = counterTrade;
+      state.phase = 'TRADE_OFFER';
+      addLog(
+        state,
+        `🔄 ${sender.name} надсилає зустрічну пропозицію обміну гравцю ${partner.name}.`,
         'trade'
       );
       return state;

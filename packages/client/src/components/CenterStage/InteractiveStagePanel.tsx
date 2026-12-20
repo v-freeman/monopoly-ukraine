@@ -16,6 +16,7 @@ import {
   Lock,
   MinusCircle,
   Play,
+  RefreshCw,
   Skull,
   Trophy,
   X,
@@ -51,6 +52,7 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
     dispatch,
     selectCell,
     openTradeModal,
+    openCounterTradeModal,
   } = useGameStore();
 
   if (!game) return null;
@@ -397,8 +399,15 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
         <div
           className={`${containerWidthClass} bg-slate-900 border-2 border-sky-500/70 rounded-xl p-3 space-y-2.5 shadow-xl text-xs`}
         >
-          <div className="font-extrabold text-sky-300 flex items-center gap-1.5 text-sm">
-            <Handshake className="w-4 h-4" /> Пропозиція обміну
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-extrabold text-sky-300 flex items-center gap-1.5 text-sm">
+              <Handshake className="w-4 h-4" /> Пропозиція обміну
+            </div>
+            {(trade.counterCount ?? 0) > 0 && (
+              <span className="text-[10px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/50 px-2 py-0.5 rounded-full">
+                🔄 Зустрічна #{trade.counterCount}
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -456,24 +465,32 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
           </div>
 
           {canControlPlayer(game, myPlayerId, tradeTo) ? (
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-wrap gap-1.5 pt-1">
               <button
                 type="button"
                 onClick={() =>
                   dispatch({ type: 'ACCEPT_TRADE', playerId: tradeTo.id })
                 }
-                className="flex-1 inline-flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 sm:py-2 rounded-lg"
+                className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 sm:py-2 px-2 rounded-lg transition"
               >
-                <Check className="w-4 h-4" /> Прийняти ({tradeTo.name})
+                <Check className="w-4 h-4 shrink-0" /> Прийняти
+              </button>
+              <button
+                type="button"
+                onClick={() => openCounterTradeModal()}
+                title="Змінити умови та надіслати зустрічну пропозицію"
+                className="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-2.5 sm:py-2 px-2 rounded-lg transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" /> Зустрічна
               </button>
               <button
                 type="button"
                 onClick={() =>
                   dispatch({ type: 'REJECT_TRADE', playerId: tradeTo.id })
                 }
-                className="flex-1 inline-flex items-center justify-center gap-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 sm:py-2 rounded-lg"
+                className="flex-1 min-w-[95px] inline-flex items-center justify-center gap-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 sm:py-2 px-2 rounded-lg transition"
               >
-                <X className="w-4 h-4" /> Відхилити
+                <X className="w-4 h-4 shrink-0" /> Відхилити
               </button>
             </div>
           ) : canControlPlayer(game, myPlayerId, tradeFrom) ? (

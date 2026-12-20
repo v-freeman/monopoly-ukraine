@@ -3,6 +3,7 @@ import {
   CellConfig,
   COLOR_GROUP_META,
   ColorGroup,
+  getGroupCells,
   getPlayerNetWorth,
   isBuyableCell,
   UKRAINE_BOARD,
@@ -215,40 +216,136 @@ export const PlayersSidebar: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Owned Properties Mini-Chips */}
-                {ownedCells.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-2.5 pt-2 border-t border-slate-800/80">
-                    {ownedCells.map((cell) => {
-                      const pState = game.properties[cell.id];
-                      const bgHex = getCellDisplayColor(cell);
-                      return (
-                        <button
-                          key={cell.id}
-                          type="button"
-                          onClick={() => selectCell(cell.id)}
+                {/* Owned Properties Mini-Chips (grouped with colored frames for monopolies & 2/3 sets) */}
+                {ownedCells.length > 0 && (() => {
+                  const monopolySets: {
+                    group: ColorGroup;
+                    cells: CellConfig[];
+                    hex: string;
+                  }[] = [];
+                  const nearSets: {
+                    group: ColorGroup;
+                    cells: CellConfig[];
+                    hex: string;
+                  }[] = [];
+                  const groupedCellIds = new Set<number>();
+
+                  for (const group of COLOR_ORDER) {
+                    const totalInGroup = getGroupCells(UKRAINE_BOARD, group);
+                    const ownedInGroup = ownedCells.filter(
+                      (c) => c.type === 'STREET' && c.group === group
+                    );
+                    if (ownedInGroup.length === 0) continue;
+
+                    if (ownedInGroup.length === totalInGroup.length) {
+                      monopolySets.push({
+                        group,
+                        cells: ownedInGroup,
+                        hex: COLOR_GROUP_META[group].hex,
+                      });
+                      ownedInGroup.forEach((c) => groupedCellIds.add(c.id));
+                    } else if (
+                      totalInGroup.length >= 3 &&
+                      ownedInGroup.length === totalInGroup.length - 1
+                    ) {
+                      nearSets.push({
+                        group,
+                        cells: ownedInGroup,
+                        hex: COLOR_GROUP_META[group].hex,
+                      });
+                      ownedInGroup.forEach((c) => groupedCellIds.add(c.id));
+                    }
+                  }
+
+                  const singletonCells = ownedCells.filter(
+                    (c) => !groupedCellIds.has(c.id)
+                  );
+
+                  const renderChip = (cell: CellConfig) => {
+                    const pState = game.properties[cell.id];
+                    const bgHex = getCellDisplayColor(cell);
+                    return (
+                      <button
+                        key={cell.id}
+                        type="button"
+                        onClick={() => selectCell(cell.id)}
+                        style={{
+                          borderLeftColor: bgHex,
+                        }}
+                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-900/95 hover:bg-slate-800 border border-slate-700/90 border-l-4 transition ${
+                          pState?.isMortgaged
+                            ? 'line-through text-slate-500'
+                            : 'text-slate-100'
+                        }`}
+                      >
+                        {cell.shortName}
+                        {pState && pState.houses > 0 && pState.houses < 5 && (
+                          <span className="ml-1 text-emerald-400">
+                            •{pState.houses}
+                          </span>
+                        )}
+                        {pState?.houses === 5 && (
+                          <span className="ml-1">🏨</span>
+                        )}
+                      </button>
+                    );
+                  };
+
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800/80">
+                      {/* Full Monopolies: solid glowing colored frame */}
+                      {monopolySets.map((set) => (
+                        <div
+                          key={`mono-${set.group}`}
+                          title={`Монополія (${COLOR_GROUP_META[set.group].name})`}
                           style={{
-                            borderLeftColor: bgHex,
+                            borderColor: set.hex,
+                            background: `linear-gradient(135deg, ${set.hex}2b, ${set.hex}12)`,
+                            boxShadow: `0 0 10px ${set.hex}44, inset 0 0 6px ${set.hex}1f`,
                           }}
-                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 border-l-4 transition ${
-                            pState?.isMortgaged
-                              ? 'line-through text-slate-500'
-                              : 'text-slate-200'
-                          }`}
+                          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg border-[1.5px]"
                         >
-                          {cell.shortName}
-                          {pState && pState.houses > 0 && pState.houses < 5 && (
-                            <span className="ml-1 text-emerald-400">
-                              •{pState.houses}
-                            </span>
-                          )}
-                          {pState?.houses === 5 && (
-                            <span className="ml-1">🏨</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                          {set.cells.map(renderChip)}
+                          <span
+                            style={{
+                              backgroundColor: `${set.hex}33`,
+                              color: '#ffffff',
+                              borderColor: `${set.hex}88`,
+                            }}
+                            className="text-[9px] font-extrabold px-1 py-0.5 rounded border leading-none select-none"
+                          >
+                            ★
+                          </span>
+                        </div>
+                      ))}
+
+                      {/* Near-Monopolies (2 of 3): dashed colored contour */}
+                      {nearSets.map((set) => (
+                        <div
+                          key={`near-${set.group}`}
+                          title={`2 з 3 (${COLOR_GROUP_META[set.group].name}) — ще 1 місто до монополії`}
+                          style={{
+                            borderColor: `${set.hex}d9`,
+                            backgroundColor: `${set.hex}14`,
+                            boxShadow: `0 0 8px ${set.hex}28`,
+                          }}
+                          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg border-[1.5px] border-dashed"
+                        >
+                          {set.cells.map(renderChip)}
+                          <span
+                            style={{ color: set.hex }}
+                            className="text-[9px] font-extrabold px-0.5 leading-none select-none opacity-95"
+                          >
+                            2/3
+                          </span>
+                        </div>
+                      ))}
+
+                      {/* Remaining standalone properties */}
+                      {singletonCells.map(renderChip)}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

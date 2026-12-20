@@ -17,6 +17,7 @@ import {
   canMortgageProperty,
   canSellHouse,
   canUnmortgageProperty,
+  getHousesForHotel,
   getUnmortgageCost,
   isTradableProperty,
   ownsFullGroup,
@@ -182,6 +183,111 @@ export function evaluateTradeForPlayer(
   return score;
 }
 
+function getTradeThreshold(bot: Player): number {
+  return bot.botPersonality === 'aggressive'
+    ? -10
+    : bot.botPersonality === 'cautious'
+      ? 45
+      : 15;
+}
+
+function tryBuildBotCounterOffer(
+  state: GameState,
+  board: BoardConfig,
+  bot: Player,
+  trade: TradeOffer,
+  netScore: number,
+  threshold: number
+): GameAction | null {
+  // Limit counter-offer rounds to avoid endless negotiation loops
+  if ((trade.counterCount ?? 0) >= 2) return null;
+
+  const partner = state.players.find(
+    (p) => p.id === trade.fromPlayerId && !p.isBankrupt
+  );
+  if (!partner) return null;
+
+  const deficit = Math.ceil((threshold - netScore + 15) / 10) * 10;
+  if (deficit <= 0 || deficit > 350) return null;
+
+  // Invert trade so bot becomes the new sender and partner becomes recipient
+  let offerCash = trade.requestCash;
+  let requestCash = trade.offerCash;
+
+  let remaining = deficit;
+  if (offerCash > 0) {
+    const reduceBy = Math.min(offerCash, remaining);
+    offerCash -= reduceBy;
+    remaining -= reduceBy;
+  }
+  if (remaining > 0) {
+    const maxExtra = Math.max(0, partner.balance - requestCash);
+    if (maxExtra < remaining) return null;
+    requestCash += remaining;
+  }
+
+  // Round cash to clean multiples of 10
+  offerCash = Math.max(0, Math.floor(offerCash / 10) * 10);
+  requestCash = Math.min(partner.balance, Math.ceil(requestCash / 10) * 10);
+
+  if (offerCash > bot.balance || requestCash > partner.balance) return null;
+
+  const offerPropertyIds = [...trade.requestPropertyIds];
+  const requestPropertyIds = [...trade.offerPropertyIds];
+  const offerJailCards = Math.min(bot.jailFreeCards, trade.requestJailCards);
+  const requestJailCards = Math.min(partner.jailFreeCards, trade.offerJailCards);
+
+  const hasAnything =
+    offerCash > 0 ||
+    requestCash > 0 ||
+    offerPropertyIds.length > 0 ||
+    requestPropertyIds.length > 0 ||
+    offerJailCards > 0 ||
+    requestJailCards > 0;
+  if (!hasAnything) return null;
+
+  // Make sure the counter-offer actually changes the terms
+  if (
+    offerCash === trade.requestCash &&
+    requestCash === trade.offerCash &&
+    offerJailCards === trade.requestJailCards &&
+    requestJailCards === trade.offerJailCards
+  ) {
+    return null;
+  }
+
+  const candidate: TradeOffer = {
+    id: 'sim-counter',
+    fromPlayerId: bot.id,
+    toPlayerId: partner.id,
+    offerCash,
+    requestCash,
+    offerPropertyIds,
+    requestPropertyIds,
+    offerJailCards,
+    requestJailCards,
+    counterCount: (trade.counterCount ?? 0) + 1,
+  };
+
+  if (evaluateTradeForPlayer(state, board, bot.id, candidate) < threshold) {
+    return null;
+  }
+
+  return {
+    type: 'COUNTER_TRADE',
+    playerId: bot.id,
+    offer: {
+      toPlayerId: partner.id,
+      offerCash,
+      requestCash,
+      offerPropertyIds,
+      requestPropertyIds,
+      offerJailCards,
+      requestJailCards,
+    },
+  };
+}
+
 function tryProposeSmartBotTrade(
   state: GameState,
   board: BoardConfig,
@@ -193,6 +299,7 @@ function tryProposeSmartBotTrade(
   );
   if (alreadyTradedThisTurn) return null;
 
+  const reserve = getReserveThreshold(bot);
   const allGroups: ColorGroup[] = [
     'orange',
     'red',
@@ -248,10 +355,36 @@ function tryProposeSmartBotTrade(
     if (botSingletons.length > 0) {
       const giveCell = botSingletons[0];
       const priceDiff = (targetCell.price ?? 150) - (giveCell.price ?? 150);
-      const extraCash =
-        priceDiff > 0 ? Math.min(priceDiff + 40, Math.max(0, bot.balance - 200)) : 0;
+      const rawExtra =
+        priceDiff > 0 ? Math.min(priceDiff + 50, Math.max(0, bot.balance - reserve)) : 0;
+      const extraCash = Math.floor(rawExtra / 10) * 10;
+      const offerJailCards =
+        extraCash < priceDiff && bot.jailFreeCards > 0 && !bot.inJail ? 1 : 0;
 
-      if (bot.balance >= extraCash) {
+      const candidate: TradeOffer = {
+        id: 'sim-swap',
+        fromPlayerId: bot.id,
+        toPlayerId: partner.id,
+        offerCash: extraCash,
+        requestCash: 0,
+        offerPropertyIds: [giveCell.id],
+        requestPropertyIds: [targetCell.id],
+        offerJailCards,
+        requestJailCards: 0,
+      };
+
+      const selfScore = evaluateTradeForPlayer(state, board, bot.id, candidate);
+      const partnerScore = evaluateTradeForPlayer(
+        state,
+        board,
+        partner.id,
+        candidate
+      );
+      if (
+        bot.balance >= extraCash &&
+        selfScore > 0 &&
+        (!partner.isBot || partnerScore >= -180)
+      ) {
         return {
           type: 'PROPOSE_TRADE',
           playerId: bot.id,
@@ -261,24 +394,85 @@ function tryProposeSmartBotTrade(
             requestCash: 0,
             offerPropertyIds: [giveCell.id],
             requestPropertyIds: [targetCell.id],
-            offerJailCards: 0,
+            offerJailCards,
             requestJailCards: 0,
           },
         };
       }
     } else {
       // Cash offer if bot has plenty of money
-      const cashOffer = Math.round((targetCell.price ?? 150) * 1.65);
-      if (bot.balance - cashOffer >= 300) {
+      const cashOffer =
+        Math.round(((targetCell.price ?? 150) * 1.65) / 10) * 10;
+      if (bot.balance - cashOffer >= reserve + 100) {
+        const candidate: TradeOffer = {
+          id: 'sim-cash',
+          fromPlayerId: bot.id,
+          toPlayerId: partner.id,
+          offerCash: cashOffer,
+          requestCash: 0,
+          offerPropertyIds: [],
+          requestPropertyIds: [targetCell.id],
+          offerJailCards: 0,
+          requestJailCards: 0,
+        };
+        const selfScore = evaluateTradeForPlayer(state, board, bot.id, candidate);
+        const partnerScore = evaluateTradeForPlayer(
+          state,
+          board,
+          partner.id,
+          candidate
+        );
+        if (selfScore > 0 && (!partner.isBot || partnerScore >= -150)) {
+          return {
+            type: 'PROPOSE_TRADE',
+            playerId: bot.id,
+            offer: {
+              toPlayerId: partner.id,
+              offerCash: cashOffer,
+              requestCash: 0,
+              offerPropertyIds: [],
+              requestPropertyIds: [targetCell.id],
+              offerJailCards: 0,
+              requestJailCards: 0,
+            },
+          };
+        }
+      }
+    }
+  }
+
+  // Secondary opportunity: acquire a Railroad if bot already owns 2-3 railroads
+  const railroads = board.cells.filter((c) => c.type === 'RAILROAD');
+  const botRailroads = railroads.filter(
+    (c) => state.properties[c.id]?.ownerId === bot.id
+  );
+  if (botRailroads.length >= 2 && botRailroads.length < railroads.length) {
+    const targetRail = railroads.find((c) => {
+      const ownerId = state.properties[c.id]?.ownerId;
+      if (!ownerId || ownerId === bot.id) return false;
+      const partner = state.players.find(
+        (p) => p.id === ownerId && !p.isBankrupt
+      );
+      if (!partner) return false;
+      const partnerRails = railroads.filter(
+        (r) => state.properties[r.id]?.ownerId === partner.id
+      ).length;
+      return partnerRails === 1 && isTradableProperty(state, board, partner.id, c.id);
+    });
+
+    if (targetRail) {
+      const partnerId = state.properties[targetRail.id].ownerId!;
+      const cashOffer = Math.round(((targetRail.price ?? 200) * 1.4) / 10) * 10;
+      if (bot.balance - cashOffer >= reserve + 180) {
         return {
           type: 'PROPOSE_TRADE',
           playerId: bot.id,
           offer: {
-            toPlayerId: partner.id,
+            toPlayerId: partnerId,
             offerCash: cashOffer,
             requestCash: 0,
             offerPropertyIds: [],
-            requestPropertyIds: [targetCell.id],
+            requestPropertyIds: [targetRail.id],
             offerJailCards: 0,
             requestJailCards: 0,
           },
@@ -398,16 +592,24 @@ export function computeNextBotAction(
       if (!trade || trade.toPlayerId !== bot.id) return null;
 
       const netScore = evaluateTradeForPlayer(state, board, bot.id, trade);
-      const threshold =
-        bot.botPersonality === 'aggressive'
-          ? -10
-          : bot.botPersonality === 'cautious'
-            ? 45
-            : 15;
+      const threshold = getTradeThreshold(bot);
 
       if (netScore >= threshold) {
         return { type: 'ACCEPT_TRADE', playerId: bot.id };
       }
+
+      const counterAction = tryBuildBotCounterOffer(
+        state,
+        board,
+        bot,
+        trade,
+        netScore,
+        threshold
+      );
+      if (counterAction) {
+        return counterAction;
+      }
+
       return { type: 'REJECT_TRADE', playerId: bot.id };
     }
 
@@ -475,14 +677,15 @@ export function computeNextBotAction(
       }
 
       // 2. Build houses if we own monopolies and maintain cash cushion
+      const targetHouses = getHousesForHotel(state);
       const buildCandidates = board.cells
         .filter((c) => canBuildHouse(state, board, bot.id, c.id).ok)
         .sort((a, b) => {
           const ha = state.properties[a.id]?.houses ?? 0;
           const hb = state.properties[b.id]?.houses ?? 0;
-          // Prioritize getting streets up to 3 houses
-          if (ha < 3 && hb >= 3) return -1;
-          if (hb < 3 && ha >= 3) return 1;
+          // Prioritize getting streets up to 3 houses (or hotel threshold)
+          if (ha < targetHouses && hb >= targetHouses) return -1;
+          if (hb < targetHouses && ha >= targetHouses) return 1;
           return (b.price ?? 0) - (a.price ?? 0);
         });
 

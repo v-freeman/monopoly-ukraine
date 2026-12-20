@@ -372,6 +372,28 @@ export const OnlineLobbyScreen: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <label className="sm:col-span-2 flex items-center justify-between gap-2 bg-gradient-to-r from-amber-500/15 via-slate-900/80 to-sky-500/15 px-2.5 py-2 rounded-lg border border-amber-400/40">
+                  <div>
+                    <div className="font-extrabold text-amber-200">
+                      ⚡ Режим «Швидка партія»
+                    </div>
+                    <div className="text-[10px] text-slate-300">
+                      2–3 випадкові міста на старті + готель після 3 будинків
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    disabled={!isHost}
+                    checked={Boolean(onlineLobby.settings.fastMode)}
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        fastMode: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-amber-400 shrink-0"
+                  />
+                </label>
+
                 <label className="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
                   <span>🔨 Аукціони</span>
                   <input

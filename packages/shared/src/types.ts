@@ -83,6 +83,8 @@ export interface GameSettings {
   houseBuildMode: HouseBuildMode;
   houseBuildLimit: HouseBuildLimit;
   jailRentRule: JailRentRule;
+  /** Fast game mode: 2-3 random starter cities per player + hotel after 3 houses */
+  fastMode?: boolean;
 }
 
 export type BotPersonality = 'balanced' | 'aggressive' | 'cautious';
@@ -139,6 +141,8 @@ export interface TradeOffer {
   requestPropertyIds: number[];
   offerJailCards: number;
   requestJailCards: number;
+  /** How many counter-offers have been exchanged in this negotiation */
+  counterCount?: number;
 }
 
 export interface TurnOrderRollEntry {
@@ -238,7 +242,12 @@ export type GameAction =
   | {
       type: 'PROPOSE_TRADE';
       playerId: string;
-      offer: Omit<TradeOffer, 'id' | 'fromPlayerId'>;
+      offer: Omit<TradeOffer, 'id' | 'fromPlayerId' | 'counterCount'>;
+    }
+  | {
+      type: 'COUNTER_TRADE';
+      playerId: string;
+      offer: Omit<TradeOffer, 'id' | 'fromPlayerId' | 'counterCount'>;
     }
   | { type: 'ACCEPT_TRADE'; playerId: string }
   | { type: 'REJECT_TRADE'; playerId: string }

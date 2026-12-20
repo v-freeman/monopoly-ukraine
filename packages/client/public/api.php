@@ -311,6 +311,7 @@ switch ($op) {
                     'houseBuildMode' => 'ANYWHERE',
                     'houseBuildLimit' => 'ONE_PER_CELL',
                     'jailRentRule' => 'COLLECT',
+                    'fastMode' => false,
                 ),
                 'seats' => array(
                     array(

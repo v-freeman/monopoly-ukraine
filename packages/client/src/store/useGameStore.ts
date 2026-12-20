@@ -175,6 +175,7 @@ interface GameStore {
   selectedCellId: number;
   movingToken: TokenMovement | null;
   isTradeModalOpen: boolean;
+  isCounterTradeMode: boolean;
   tradePartnerId: string | null;
   isRulesModalOpen: boolean;
   soundEnabled: boolean;
@@ -239,6 +240,7 @@ interface GameStore {
   finishTokenMovement: () => void;
   selectCell: (cellId: number) => void;
   openTradeModal: (partnerId?: string) => void;
+  openCounterTradeModal: () => void;
   closeTradeModal: () => void;
   openRulesModal: () => void;
   closeRulesModal: () => void;
@@ -405,6 +407,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     selectedCellId: 0,
     movingToken: null,
     isTradeModalOpen: false,
+    isCounterTradeMode: false,
     tradePartnerId: null,
     isRulesModalOpen: false,
     soundEnabled: true,
@@ -1250,11 +1253,23 @@ export const useGameStore = create<GameStore>((set, get) => {
     openTradeModal: (partnerId) =>
       set({
         isTradeModalOpen: true,
+        isCounterTradeMode: false,
         tradePartnerId: partnerId ?? null,
       }),
 
+    openCounterTradeModal: () =>
+      set({
+        isTradeModalOpen: true,
+        isCounterTradeMode: true,
+        tradePartnerId: null,
+      }),
+
     closeTradeModal: () =>
-      set({ isTradeModalOpen: false, tradePartnerId: null }),
+      set({
+        isTradeModalOpen: false,
+        isCounterTradeMode: false,
+        tradePartnerId: null,
+      }),
 
     openRulesModal: () => set({ isRulesModalOpen: true }),
 

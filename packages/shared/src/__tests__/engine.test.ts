@@ -427,4 +427,128 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     freezeState.players[1].inJail = false;
     expect(calculateRent(freezeState, UKRAINE_BOARD, 3, 3)).toBe(4);
   });
+
+  it('supports COUNTER_TRADE with jail-free cards and bot counter-offers', () => {
+    let state = createInitialGameState(
+      [
+        SAMPLE_PLAYERS[0],
+        {
+          name: 'Бот Тарас',
+          color: '#3B82F6',
+          avatar: 'crown',
+          isBot: true,
+          botPersonality: 'balanced',
+        },
+      ],
+      undefined,
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    state.phase = 'MANAGEMENT';
+    state.properties[1].ownerId = 'p-1'; // Ужгород (60 ₴)
+    state.properties[6].ownerId = 'p-2'; // Тернопіль (100 ₴)
+    state.players[0].jailFreeCards = 1;
+    state.players[1].jailFreeCards = 1;
+
+    // p-1 proposes slightly underpriced offer for Тернопіль (100 ₴)
+    state = applyGameAction(state, {
+      type: 'PROPOSE_TRADE',
+      playerId: 'p-1',
+      offer: {
+        toPlayerId: 'p-2',
+        offerCash: 100,
+        requestCash: 0,
+        offerPropertyIds: [],
+        requestPropertyIds: [6],
+        offerJailCards: 0,
+        requestJailCards: 0,
+      },
+    });
+    expect(state.phase).toBe('TRADE_OFFER');
+    expect(state.activeTrade?.counterCount).toBe(0);
+
+    // Bot should send a COUNTER_TRADE asking for slightly more cash
+    const botReply = computeNextBotAction(state, UKRAINE_BOARD);
+    expect(botReply?.type).toBe('COUNTER_TRADE');
+    state = applyGameAction(state, botReply!, UKRAINE_BOARD);
+    expect(state.phase).toBe('TRADE_OFFER');
+    expect(state.activeTrade?.fromPlayerId).toBe('p-2');
+    expect(state.activeTrade?.toPlayerId).toBe('p-1');
+    expect(state.activeTrade?.counterCount).toBe(1);
+    expect(state.activeTrade!.requestCash).toBeGreaterThan(100);
+
+    // p-1 counters back including their Jail Free Card
+    state = applyGameAction(state, {
+      type: 'COUNTER_TRADE',
+      playerId: 'p-1',
+      offer: {
+        toPlayerId: 'p-2',
+        offerCash: 120,
+        requestCash: 0,
+        offerPropertyIds: [],
+        requestPropertyIds: [6],
+        offerJailCards: 1,
+        requestJailCards: 0,
+      },
+    });
+    expect(state.activeTrade?.counterCount).toBe(2);
+    expect(state.activeTrade?.offerJailCards).toBe(1);
+
+    // Bot accepts the sweetened offer
+    const botFinal = computeNextBotAction(state, UKRAINE_BOARD);
+    expect(botFinal?.type).toBe('ACCEPT_TRADE');
+    state = applyGameAction(state, botFinal!, UKRAINE_BOARD);
+    expect(state.phase).toBe('MANAGEMENT');
+    expect(state.properties[6].ownerId).toBe('p-1');
+    expect(state.players[0].jailFreeCards).toBe(0);
+    expect(state.players[1].jailFreeCards).toBe(2);
+  });
+
+  it('supports Fast Mode: starter cities without initial monopolies and hotel after 3 houses', () => {
+    let state = createInitialGameState(
+      SAMPLE_PLAYERS,
+      { fastMode: true, houseBuildLimit: 'UNLIMITED' },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+
+    // 3 players => 3 random streets each, no player starts with a complete color monopoly
+    for (const p of state.players) {
+      const owned = UKRAINE_BOARD.cells.filter(
+        (c) => c.type === 'STREET' && state.properties[c.id]?.ownerId === p.id
+      );
+      expect(owned.length).toBe(3);
+    }
+
+    // Give p-1 the brown monopoly (1, 3) with 3 houses each and verify 4th build becomes Hotel (5)
+    state.properties[1] = { ownerId: 'p-1', houses: 3, isMortgaged: false };
+    state.properties[3] = { ownerId: 'p-1', houses: 3, isMortgaged: false };
+    state.bankHousesLeft = 26;
+    state.bankHotelsLeft = 12;
+    state.phase = 'MANAGEMENT';
+
+    expect(canBuildHouse(state, UKRAINE_BOARD, 'p-1', 1).ok).toBe(true);
+    state = applyGameAction(state, {
+      type: 'BUILD_HOUSE',
+      playerId: 'p-1',
+      cellId: 1,
+    });
+    expect(state.properties[1].houses).toBe(5); // Hotel!
+    expect(state.bankHotelsLeft).toBe(11);
+    expect(state.bankHousesLeft).toBe(29); // +3 houses returned
+
+    // Selling hotel in Fast Mode downgrades back to 3 houses
+    state = applyGameAction(state, {
+      type: 'SELL_HOUSE',
+      playerId: 'p-1',
+      cellId: 1,
+    });
+    expect(state.properties[1].houses).toBe(3);
+    expect(state.bankHotelsLeft).toBe(12);
+    expect(state.bankHousesLeft).toBe(26);
+  });
 });

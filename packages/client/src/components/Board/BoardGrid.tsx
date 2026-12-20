@@ -1,8 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Player, UKRAINE_BOARD } from '@monopoly/shared';
+import { getGroupCells, Player, UKRAINE_BOARD } from '@monopoly/shared';
 import { TokenMovement, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
-import { BoardCell } from './BoardCell';
+import { BoardCell, GroupHighlight } from './BoardCell';
 import { CenterStage } from '../CenterStage/CenterStage';
 
 function isNonAdjacentJump(a: number, b: number): boolean {
@@ -127,12 +127,29 @@ export const BoardGrid: React.FC = () => {
                 p.id !== movingToken?.playerId
             );
 
+            let groupHighlight: GroupHighlight = 'none';
+            if (cell.type === 'STREET' && cell.group && owner) {
+              const groupCells = getGroupCells(UKRAINE_BOARD, cell.group);
+              const ownedInGroup = groupCells.filter(
+                (gc) => game.properties[gc.id]?.ownerId === owner.id
+              ).length;
+              if (ownedInGroup === groupCells.length) {
+                groupHighlight = 'monopoly';
+              } else if (
+                groupCells.length >= 3 &&
+                ownedInGroup === groupCells.length - 1
+              ) {
+                groupHighlight = 'near';
+              }
+            }
+
             return (
               <BoardCell
                 key={cell.id}
                 cell={cell}
                 propState={propState}
                 owner={owner}
+                groupHighlight={groupHighlight}
                 playersHere={playersHere}
                 isSelected={selectedCellId === cell.id}
                 isSteppingHere={steppingCellId === cell.id}

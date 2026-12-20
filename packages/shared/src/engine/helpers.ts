@@ -1,6 +1,10 @@
 import { BoardConfig, CellConfig, ColorGroup, GameState } from '../types';
 import { getCellConfig, getGroupCells } from '../config';
 
+export function getHousesForHotel(state: GameState): number {
+  return state.settings.fastMode ? 3 : 4;
+}
+
 export function ownsFullGroup(
   state: GameState,
   board: BoardConfig,
@@ -172,7 +176,8 @@ export function canBuildHouse(
   }
 
   // Bank building supply check
-  if (prop.houses === 4) {
+  const housesForHotel = getHousesForHotel(state);
+  if (prop.houses === housesForHotel) {
     if (state.bankHotelsLeft <= 0) {
       return { ok: false, reason: 'У банку закінчилися готелі' };
     }
@@ -276,13 +281,16 @@ export function getPlayerLiquidationValue(
   const player = state.players.find((p) => p.id === playerId);
   if (!player || player.isBankrupt) return 0;
 
+  const housesForHotel = getHousesForHotel(state);
   let total = player.balance;
   for (const cell of board.cells) {
     const prop = state.properties[cell.id];
     if (!prop || prop.ownerId !== playerId) continue;
 
     if (prop.houses > 0 && cell.houseCost) {
-      total += prop.houses * Math.floor(cell.houseCost / 2);
+      const effectiveBuilds =
+        prop.houses === 5 ? housesForHotel + 1 : prop.houses;
+      total += effectiveBuilds * Math.floor(cell.houseCost / 2);
     }
     if (!prop.isMortgaged && cell.mortgageValue) {
       total += cell.mortgageValue;
@@ -299,6 +307,7 @@ export function getPlayerNetWorth(
   const player = state.players.find((p) => p.id === playerId);
   if (!player || player.isBankrupt) return 0;
 
+  const housesForHotel = getHousesForHotel(state);
   let total = player.balance;
   for (const cell of board.cells) {
     const prop = state.properties[cell.id];
@@ -310,7 +319,9 @@ export function getPlayerNetWorth(
       total += cell.price ?? 0;
     }
     if (prop.houses > 0 && cell.houseCost) {
-      total += prop.houses * cell.houseCost;
+      const effectiveBuilds =
+        prop.houses === 5 ? housesForHotel + 1 : prop.houses;
+      total += effectiveBuilds * cell.houseCost;
     }
   }
   return total;

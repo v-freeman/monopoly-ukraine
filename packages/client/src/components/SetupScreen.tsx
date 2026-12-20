@@ -154,7 +154,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-block text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                Українське видання • Онлайн + PWA • v1.4
+                Українське видання • Онлайн + PWA • v1.5.1
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Монополія: Міста України
@@ -417,6 +417,28 @@ export const SetupScreen: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  <label className="sm:col-span-2 flex items-center justify-between gap-3 bg-gradient-to-r from-amber-500/15 via-slate-900/80 to-sky-500/15 px-3 py-2.5 rounded-lg border border-amber-400/40 cursor-pointer">
+                    <div>
+                      <div className="font-extrabold text-amber-200">
+                        ⚡ Режим «Швидка партія» (15–20 хв)
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        Роздача 2–3 випадкових міст кожному на старті та готель після 3 будинків
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.fastMode)}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          fastMode: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 accent-amber-400 shrink-0"
+                    />
+                  </label>
+
                   <label className="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer">
                     <span>🔨 Аукціони при відмові від покупки</span>
                     <input

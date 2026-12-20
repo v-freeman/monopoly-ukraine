@@ -9,10 +9,13 @@ import { Lock } from 'lucide-react';
 import { getCellGridPosition } from '../../utils/boardLayout';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
 
+export type GroupHighlight = 'none' | 'near' | 'monopoly';
+
 interface BoardCellProps {
   cell: CellConfig;
   propState?: PropertyState;
   owner?: Player;
+  groupHighlight?: GroupHighlight;
   playersHere: Player[];
   isSelected: boolean;
   isSteppingHere?: boolean;
@@ -51,6 +54,7 @@ export const BoardCell: React.FC<BoardCellProps> = ({
   cell,
   propState,
   owner,
+  groupHighlight = 'none',
   playersHere,
   isSelected,
   isSteppingHere = false,
@@ -119,6 +123,9 @@ export const BoardCell: React.FC<BoardCellProps> = ({
           ? 'w-4 h-4 sm:w-7 sm:h-7 md:w-9 md:h-9 lg:w-[42px] lg:h-[38px]'
           : 'w-3.5 h-3.5 sm:w-6 sm:h-6 md:w-8 md:h-8 lg:w-[34px] lg:h-[32px]';
 
+  const isMonopoly = groupHighlight === 'monopoly' && Boolean(owner);
+  const isNearMonopoly = groupHighlight === 'near' && Boolean(owner);
+
   return (
     <button
       type="button"
@@ -133,8 +140,16 @@ export const BoardCell: React.FC<BoardCellProps> = ({
             : owner
               ? owner.color
               : 'rgba(51, 65, 85, 0.85)',
+        boxShadow:
+          isMonopoly && owner
+            ? `inset 0 0 0 2px ${owner.color}, inset 0 0 14px ${owner.color}44`
+            : isNearMonopoly && owner
+              ? `inset 0 0 10px ${owner.color}30`
+              : undefined,
       }}
       className={`relative bg-slate-900/95 border flex flex-col items-center justify-center p-0.5 overflow-hidden select-none transition-all focus:outline-none ${
+        isMonopoly ? 'border-2 z-10' : ''
+      } ${
         isSteppingHere
           ? 'ring-2 ring-amber-300 z-20 bg-slate-800/95'
           : isSelected
@@ -143,8 +158,33 @@ export const BoardCell: React.FC<BoardCellProps> = ({
       } ${isAuctionTarget ? 'animate-pulse ring-2 ring-amber-300 z-20' : ''}`}
       title={`${cell.name}${cell.price ? ` (${cell.price} ₴)` : ''}${
         owner ? ` • Власник: ${owner.name}` : ''
+      }${
+        isMonopoly
+          ? ' • Монополія!'
+          : isNearMonopoly
+            ? ' • 2 з 3 у групі'
+            : ''
       }`}
     >
+      {/* Colored Frame / Dashed Contour for Monopoly (full) or Near-Monopoly (2 of 3) */}
+      {isMonopoly && owner && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[15]"
+          style={{
+            border: `2px solid ${owner.color}`,
+            backgroundColor: `${owner.color}16`,
+          }}
+        />
+      )}
+      {isNearMonopoly && owner && (
+        <div
+          className="pointer-events-none absolute inset-[1px] z-[15]"
+          style={{
+            border: `2px dashed ${owner.color}`,
+            backgroundColor: `${owner.color}0d`,
+          }}
+        />
+      )}
       {/* Street Color Band + Building Indicators */}
       {groupColor && (
         <div
