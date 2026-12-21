@@ -16,6 +16,7 @@ import {
 import { Building2, Layers, Lock, Unlock, MinusCircle } from 'lucide-react';
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
+import { CityCoatOfArms } from '../Common/CityCoatOfArms';
 
 interface PropertyCardViewProps {
   game: GameState;
@@ -86,20 +87,28 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
     >
       {/* Header */}
       <div
-        className="px-3 py-2 text-center font-bold flex flex-col items-center justify-center"
+        className="px-3 py-2 text-center font-bold flex items-center justify-center gap-2.5"
         style={{
           backgroundColor: groupMeta ? groupMeta.hex : '#1e293b',
           color: '#ffffff',
         }}
       >
-        {cell.region && (
-          <span className="text-[10px] uppercase tracking-wider opacity-85 font-semibold">
-            {cell.region}
-          </span>
+        {cell.type === 'STREET' && (
+          <CityCoatOfArms
+            cellId={cell.id}
+            className="w-8 h-9 sm:w-9 sm:h-10 drop-shadow"
+          />
         )}
-        <span className="text-sm sm:text-base font-extrabold leading-tight">
-          {cell.name}
-        </span>
+        <div className="flex flex-col items-center justify-center min-w-0">
+          {cell.region && (
+            <span className="text-[10px] uppercase tracking-wider opacity-85 font-semibold">
+              {cell.region}
+            </span>
+          )}
+          <span className="text-sm sm:text-base font-extrabold leading-tight truncate">
+            {cell.name}
+          </span>
+        </div>
       </div>
 
       <div className="p-2.5 sm:p-3 space-y-2">

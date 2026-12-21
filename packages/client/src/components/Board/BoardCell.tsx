@@ -9,6 +9,7 @@ import { Lock } from 'lucide-react';
 import { BoardTheme } from '../../store/useGameStore';
 import { getCellGridPosition } from '../../utils/boardLayout';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
+import { CityCoatOfArms } from '../Common/CityCoatOfArms';
 
 export type GroupHighlight = 'none' | 'near' | 'monopoly';
 
@@ -280,7 +281,12 @@ const BoardCellInner: React.FC<BoardCellProps> = ({
       <div
         className={`flex flex-col items-center text-center w-full h-full leading-tight ${contentAreaClasses}`}
       >
-        {cell.type !== 'STREET' && (
+        {cell.type === 'STREET' ? (
+          <CityCoatOfArms
+            cellId={cell.id}
+            className="w-4 h-4 sm:w-6 sm:h-6 md:w-7 md:h-7 lg:w-8 lg:h-8 drop-shadow-sm"
+          />
+        ) : (
           <span
             className={`${
               isCorner

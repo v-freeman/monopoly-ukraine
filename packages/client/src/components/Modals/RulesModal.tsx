@@ -268,7 +268,52 @@ export const RulesModal: React.FC = () => {
                     <strong>«Замороження оренди»</strong> (поки власник у В’язниці —
                     суперники зупиняються на його полях безкоштовно).
                   </li>
+                  <li>
+                    <strong>Ліміт обміну та закладені міста:</strong> за бажанням можна
+                    обмежити торги до <strong>1 пропозиції + 1 зустрічної за хід</strong>{' '}
+                    та заборонити або дозволити <strong>обмін/продаж закладених міст</strong>.
+                  </li>
                 </ul>
+              </div>
+
+              <div className="bg-gradient-to-br from-amber-500/10 via-sky-500/10 to-emerald-500/10 border border-amber-400/35 rounded-xl p-3.5 space-y-2">
+                <div className="font-extrabold text-amber-200 flex items-center gap-1.5">
+                  <span>🌦️</span>
+                  <span>Події сезону (опціональний режим)</span>
+                </div>
+                <p className="text-xs text-slate-300">
+                  Якщо увімкнути <strong>«Події сезону»</strong> перед стартом партії,
+                  починаючи з <strong>5-го ходу</strong> кожні <strong>8 ходів</strong>{' '}
+                  активується випадкова подія на <strong>4 ходи</strong>, яка впливає на
+                  всіх гравців (під час гри натисніть на банер події зверху, щоб
+                  подивитися деталі):
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
+                    <div className="font-bold text-amber-300">🏖️ Туристичний сезон</div>
+                    <div className="text-slate-300 text-[11px] mt-0.5">
+                      Оренда на всіх вулицях і містах зростає на <strong>+25%</strong>.
+                    </div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
+                    <div className="font-bold text-emerald-300">🏛️ Податкові канікули</div>
+                    <div className="text-slate-300 text-[11px] mt-0.5">
+                      Податки на полі («Доходи» та «Розкіш») знижено на <strong>-50%</strong>.
+                    </div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
+                    <div className="font-bold text-sky-300">🏗️ Будівельний бум</div>
+                    <div className="text-slate-300 text-[11px] mt-0.5">
+                      Знижка <strong>-20%</strong> на будівництво будинків і готелів.
+                    </div>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
+                    <div className="font-bold text-indigo-300">🚆 Транспортний бум</div>
+                    <div className="text-slate-300 text-[11px] mt-0.5">
+                      Оренда на вокзалах, портах та інфраструктурі зростає на <strong>+50%</strong>.
+                    </div>
+                  </div>
+                </div>
               </div>
             </>
           )}

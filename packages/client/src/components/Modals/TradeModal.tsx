@@ -10,6 +10,7 @@ import {
 } from '@monopoly/shared';
 import { AlertTriangle, Handshake, RefreshCw, Sparkles, Ticket, X } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
+import { CityCoatOfArms } from '../Common/CityCoatOfArms';
 
 const ALL_GROUPS: ColorGroup[] = [
   'brown',
@@ -332,13 +333,18 @@ export const TradeModal: React.FC = () => {
                                 ? COLOR_GROUP_META[c.group].hex
                                 : '#64748b',
                             }}
-                            className={`text-xs px-2 py-1 rounded border border-l-4 font-semibold transition ${
+                            className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-l-4 font-semibold transition ${
                               selected
                                 ? 'bg-amber-400/20 border-amber-400 text-amber-200'
                                 : 'bg-slate-900 border-slate-700 text-slate-300'
                             }`}
                           >
-                            {c.name} ({c.price}₴)
+                            {c.type === 'STREET' && (
+                              <CityCoatOfArms cellId={c.id} className="w-4 h-4" />
+                            )}
+                            <span>
+                              {c.name} ({c.price}₴)
+                            </span>
                           </button>
                         );
                       })}
@@ -435,13 +441,18 @@ export const TradeModal: React.FC = () => {
                                 ? COLOR_GROUP_META[c.group].hex
                                 : '#64748b',
                             }}
-                            className={`text-xs px-2 py-1 rounded border border-l-4 font-semibold transition ${
+                            className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-l-4 font-semibold transition ${
                               selected
                                 ? 'bg-sky-400/20 border-sky-400 text-sky-200'
                                 : 'bg-slate-900 border-slate-700 text-slate-300'
                             }`}
                           >
-                            {c.name} ({c.price}₴)
+                            {c.type === 'STREET' && (
+                              <CityCoatOfArms cellId={c.id} className="w-4 h-4" />
+                            )}
+                            <span>
+                              {c.name} ({c.price}₴)
+                            </span>
                           </button>
                         );
                       })}

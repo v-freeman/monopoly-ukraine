@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Clock,
   Download,
   Flame,
   Gauge,
   Home,
+  Info,
   Keyboard,
   Palette,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import { useGameStore } from './store/useGameStore';
@@ -28,6 +30,110 @@ import { VictoryModal } from './components/Modals/VictoryModal';
 import { RulesModal } from './components/Modals/RulesModal';
 import { HotkeysModal } from './components/Modals/HotkeysModal';
 import { PlayerToken3D } from './components/Common/PlayerToken3D';
+
+const SEASONAL_EVENT_DETAILS: Record<string, string> = {
+  TOURIST_SEASON:
+    'Усі гравці сплачують на 25% більше оренди, коли зупиняються на будь-якому купленому місті (враховується автоматично при оплаті та в тепловій карті ренти).',
+  TAX_HOLIDAY:
+    'Податкові клітинки «Податок на доходи» (200 ₴ → 100 ₴) та «Податок на розкіш» (100 ₴ → 50 ₴) стягують лише половину суми.',
+  CONSTRUCTION_BOOM:
+    'Будівництво будинків і готелів коштує на 20% дешевше як поодинці, так і при масовому покращенні всієї монополії.',
+  TRANSPORT_BOOM:
+    'Оренда на всіх транспортних вузлах (вокзали, порт, аеропорт) та об’єктах інфраструктури («Укренерго», «Водоканал») збільшена на 50%.',
+};
+
+const SeasonalEventBanner: React.FC = () => {
+  const activeEvent = useGameStore((s) => s.game?.activeEvent);
+  const turnNumber = useGameStore((s) => s.game?.turnNumber ?? 1);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [activeEvent?.id, activeEvent?.startedTurn]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [open]);
+
+  if (!activeEvent) return null;
+
+  const turnsLeft = Math.max(1, activeEvent.endsTurn - turnNumber + 1);
+  const detailText =
+    SEASONAL_EVENT_DETAILS[activeEvent.id] ?? activeEvent.description;
+
+  return (
+    <div ref={wrapRef} className="relative z-30">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        title="Натисніть, щоб дізнатися, що дає ця подія"
+        className="w-full bg-gradient-to-r from-amber-500/15 via-sky-500/15 to-emerald-500/15 hover:from-amber-500/25 hover:via-sky-500/25 hover:to-emerald-500/25 border-b border-amber-400/35 px-3 sm:px-5 py-1.5 flex items-center justify-center gap-2 text-xs text-center transition cursor-pointer"
+      >
+        <span className="text-base leading-none">{activeEvent.emoji}</span>
+        <span className="font-extrabold text-amber-200">
+          Подія сезону: {activeEvent.title}
+        </span>
+        <span className="text-slate-200 hidden sm:inline">
+          — {activeEvent.description}
+        </span>
+        <span className="text-[10px] font-bold bg-slate-900/80 text-sky-300 border border-slate-700 px-1.5 py-0.5 rounded-full">
+          ще {turnsLeft} х.
+        </span>
+        <Info className="w-3.5 h-3.5 text-amber-300/90 shrink-0" />
+      </button>
+
+      {open && (
+        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-[92vw] max-w-md bg-slate-900 border-2 border-amber-400/60 rounded-2xl shadow-2xl p-3.5 text-left space-y-2 z-50">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xl leading-none">{activeEvent.emoji}</span>
+              <div>
+                <div className="text-sm font-extrabold text-amber-200 leading-tight">
+                  {activeEvent.title}
+                </div>
+                <div className="text-[11px] font-semibold text-sky-300">
+                  {activeEvent.description}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition shrink-0"
+              title="Закрити"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <p className="text-xs text-slate-200 leading-relaxed bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+            {detailText}
+          </p>
+
+          <div className="flex items-center justify-between text-[11px] text-slate-400">
+            <span>
+              Діє на ходах:{' '}
+              <strong className="text-slate-200">
+                {activeEvent.startedTurn}–{activeEvent.endsTurn}
+              </strong>
+            </span>
+            <span className="font-bold text-amber-300">
+              Залишилось: {turnsLeft} х.
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const MatchTimerBadge: React.FC = () => {
   const matchSecondsLeft = useMatchTimer();
@@ -252,21 +358,8 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Active Seasonal Event Banner */}
-      {game.activeEvent && (
-        <div className="bg-gradient-to-r from-amber-500/15 via-sky-500/15 to-emerald-500/15 border-b border-amber-400/35 px-3 sm:px-5 py-1.5 flex items-center justify-center gap-2 text-xs text-center">
-          <span className="text-base leading-none">{game.activeEvent.emoji}</span>
-          <span className="font-extrabold text-amber-200">
-            Подія сезону: {game.activeEvent.title}
-          </span>
-          <span className="text-slate-200 hidden sm:inline">
-            — {game.activeEvent.description}
-          </span>
-          <span className="text-[10px] font-bold bg-slate-900/80 text-sky-300 border border-slate-700 px-1.5 py-0.5 rounded-full">
-            ще {Math.max(1, game.activeEvent.endsTurn - game.turnNumber + 1)} х.
-          </span>
-        </div>
-      )}
+      {/* Active Seasonal Event Banner (clickable for details) */}
+      <SeasonalEventBanner />
 
       {/* Compact Player Balances Grid (3 columns × up to 2 players) when sidebar is stacked below */}
       <div className="min-[1600px]:hidden grid grid-cols-3 gap-1.5 px-2 sm:px-4 py-1.5 bg-slate-900/50 border-b border-slate-800/80">
