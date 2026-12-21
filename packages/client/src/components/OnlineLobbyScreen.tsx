@@ -247,25 +247,40 @@ export const OnlineLobbyScreen: React.FC = () => {
                           <>
                             {/* Color Picker */}
                             <div className="flex items-center gap-1 shrink-0">
-                              {PLAYER_COLORS.map((c) => (
-                                <button
-                                  key={c}
-                                  type="button"
-                                  onClick={() =>
-                                    isMe
-                                      ? updateOnlineProfile({ color: c })
-                                      : updateOnlineBot(seat.playerId, {
-                                          color: c,
-                                        })
-                                  }
-                                  className={`w-4 h-4 rounded-full border border-slate-950/60 transition-transform ${
-                                    seat.color === c
-                                      ? 'ring-2 ring-amber-300 scale-110'
-                                      : 'opacity-50 hover:opacity-90'
-                                  }`}
-                                  style={{ backgroundColor: c }}
-                                />
-                              ))}
+                              {PLAYER_COLORS.map((c) => {
+                                const takenBy = onlineLobby.seats.find(
+                                  (other) =>
+                                    other.playerId !== seat.playerId &&
+                                    other.color === c
+                                );
+                                return (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    disabled={Boolean(takenBy)}
+                                    title={
+                                      takenBy
+                                        ? `Колір зайнято: ${takenBy.name}`
+                                        : 'Обрати колір'
+                                    }
+                                    onClick={() =>
+                                      isMe
+                                        ? updateOnlineProfile({ color: c })
+                                        : updateOnlineBot(seat.playerId, {
+                                            color: c,
+                                          })
+                                    }
+                                    className={`w-4 h-4 rounded-full border border-slate-950/60 transition-transform ${
+                                      seat.color === c
+                                        ? 'ring-2 ring-amber-300 scale-110'
+                                        : takenBy
+                                          ? 'opacity-15 cursor-not-allowed'
+                                          : 'opacity-65 hover:opacity-100'
+                                    }`}
+                                    style={{ backgroundColor: c }}
+                                  />
+                                );
+                              })}
                             </div>
 
                             {/* Avatar Picker */}
@@ -282,11 +297,23 @@ export const OnlineLobbyScreen: React.FC = () => {
                               }
                               className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs shrink-0"
                             >
-                              {AVATAR_OPTIONS.map((a) => (
-                                <option key={a.id} value={a.id}>
-                                  {a.emoji} {a.label}
-                                </option>
-                              ))}
+                              {AVATAR_OPTIONS.map((a) => {
+                                const takenBy = onlineLobby.seats.find(
+                                  (other) =>
+                                    other.playerId !== seat.playerId &&
+                                    other.avatar === a.id
+                                );
+                                return (
+                                  <option
+                                    key={a.id}
+                                    value={a.id}
+                                    disabled={Boolean(takenBy)}
+                                  >
+                                    {a.emoji} {a.label}
+                                    {takenBy ? ' (зайнято)' : ''}
+                                  </option>
+                                );
+                              })}
                             </select>
 
                             {/* Name Input */}

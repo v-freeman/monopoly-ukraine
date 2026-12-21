@@ -524,10 +524,30 @@ switch ($op) {
                         }
                     }
                     if (isset($input['color'])) {
-                        $s['color'] = (string)$input['color'];
+                        $nextColor = (string)$input['color'];
+                        $colorTaken = false;
+                        foreach ($room['seats'] as $other) {
+                            if ($other['playerId'] !== $s['playerId'] && $other['color'] === $nextColor) {
+                                $colorTaken = true;
+                                break;
+                            }
+                        }
+                        if (!$colorTaken) {
+                            $s['color'] = $nextColor;
+                        }
                     }
                     if (isset($input['avatar'])) {
-                        $s['avatar'] = (string)$input['avatar'];
+                        $nextAvatar = (string)$input['avatar'];
+                        $avatarTaken = false;
+                        foreach ($room['seats'] as $other) {
+                            if ($other['playerId'] !== $s['playerId'] && $other['avatar'] === $nextAvatar) {
+                                $avatarTaken = true;
+                                break;
+                            }
+                        }
+                        if (!$avatarTaken) {
+                            $s['avatar'] = $nextAvatar;
+                        }
                     }
                     $s['lastSeen'] = time();
                     $room['version'] = (int)$room['version'] + 1;
@@ -607,10 +627,30 @@ switch ($op) {
                         }
                     }
                     if (isset($input['color'])) {
-                        $s['color'] = (string)$input['color'];
+                        $nextColor = (string)$input['color'];
+                        $colorTaken = false;
+                        foreach ($room['seats'] as $other) {
+                            if ($other['playerId'] !== $s['playerId'] && $other['color'] === $nextColor) {
+                                $colorTaken = true;
+                                break;
+                            }
+                        }
+                        if (!$colorTaken) {
+                            $s['color'] = $nextColor;
+                        }
                     }
                     if (isset($input['avatar'])) {
-                        $s['avatar'] = (string)$input['avatar'];
+                        $nextAvatar = (string)$input['avatar'];
+                        $avatarTaken = false;
+                        foreach ($room['seats'] as $other) {
+                            if ($other['playerId'] !== $s['playerId'] && $other['avatar'] === $nextAvatar) {
+                                $avatarTaken = true;
+                                break;
+                            }
+                        }
+                        if (!$avatarTaken) {
+                            $s['avatar'] = $nextAvatar;
+                        }
                     }
                     if (isset($input['botPersonality'])) {
                         $s['botPersonality'] = (string)$input['botPersonality'];

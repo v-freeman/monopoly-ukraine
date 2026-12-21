@@ -377,10 +377,21 @@ export class RoomManager {
     if (params.name !== undefined) {
       seat.name = params.name.trim().slice(0, 18) || seat.name;
     }
-    if (params.color !== undefined) {
+    if (
+      params.color !== undefined &&
+      !room.seats.some(
+        (other) => other.playerId !== seat.playerId && other.color === params.color
+      )
+    ) {
       seat.color = params.color;
     }
-    if (params.avatar !== undefined) {
+    if (
+      params.avatar !== undefined &&
+      !room.seats.some(
+        (other) =>
+          other.playerId !== seat.playerId && other.avatar === params.avatar
+      )
+    ) {
       seat.avatar = params.avatar;
     }
     room.updatedAt = Date.now();
@@ -427,8 +438,23 @@ export class RoomManager {
     if (params.name !== undefined) {
       bot.name = params.name.trim().slice(0, 18) || bot.name;
     }
-    if (params.color !== undefined) bot.color = params.color;
-    if (params.avatar !== undefined) bot.avatar = params.avatar;
+    if (
+      params.color !== undefined &&
+      !room.seats.some(
+        (other) => other.playerId !== bot.playerId && other.color === params.color
+      )
+    ) {
+      bot.color = params.color;
+    }
+    if (
+      params.avatar !== undefined &&
+      !room.seats.some(
+        (other) =>
+          other.playerId !== bot.playerId && other.avatar === params.avatar
+      )
+    ) {
+      bot.avatar = params.avatar;
+    }
     if (params.botPersonality !== undefined) {
       bot.botPersonality = params.botPersonality;
     }

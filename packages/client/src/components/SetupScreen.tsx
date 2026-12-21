@@ -102,6 +102,14 @@ export const SetupScreen: React.FC = () => {
   const addPlayer = (isBot: boolean) => {
     if (players.length >= 6) return;
     const idx = players.length;
+    const usedColors = new Set(players.map((p) => p.color));
+    const usedAvatars = new Set(players.map((p) => p.avatar));
+    const freeColor =
+      PLAYER_COLORS.find((c) => !usedColors.has(c)) ??
+      PLAYER_COLORS[idx % PLAYER_COLORS.length];
+    const freeAvatar =
+      AVATAR_OPTIONS.find((a) => !usedAvatars.has(a.id))?.id ??
+      AVATAR_OPTIONS[idx % AVATAR_OPTIONS.length].id;
     const botNames = [
       'Бот Тарас',
       'Бот Леся',
@@ -113,8 +121,8 @@ export const SetupScreen: React.FC = () => {
       ...players,
       {
         name: isBot ? botNames[idx % botNames.length] : `Гравець ${idx + 1}`,
-        color: PLAYER_COLORS[idx % PLAYER_COLORS.length],
-        avatar: AVATAR_OPTIONS[idx % AVATAR_OPTIONS.length].id,
+        color: freeColor,
+        avatar: freeAvatar,
         isBot,
         botPersonality: 'balanced',
       },
@@ -130,7 +138,22 @@ export const SetupScreen: React.FC = () => {
     index: number,
     patch: Partial<PlayerSetupInput>
   ): void => {
-    setPlayers(players.map((p, i) => (i === index ? { ...p, ...patch } : p)));
+    setPlayers((prev) => {
+      const nextPatch = { ...patch };
+      if (
+        nextPatch.color &&
+        prev.some((other, i) => i !== index && other.color === nextPatch.color)
+      ) {
+        delete nextPatch.color;
+      }
+      if (
+        nextPatch.avatar &&
+        prev.some((other, i) => i !== index && other.avatar === nextPatch.avatar)
+      ) {
+        delete nextPatch.avatar;
+      }
+      return prev.map((p, i) => (i === index ? { ...p, ...nextPatch } : p));
+    });
   };
 
   const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -154,7 +177,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                <span>Українське видання • Онлайн + PWA • v1.7.2</span>
+                <span>Українське видання • Онлайн + PWA • v1.7.4</span>
                 <span className="text-amber-200 normal-case tracking-normal font-extrabold">
                   • by v-freeman
                 </span>
@@ -321,19 +344,32 @@ export const SetupScreen: React.FC = () => {
                         />
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {PLAYER_COLORS.map((c) => (
-                            <button
-                              key={c}
-                              type="button"
-                              onClick={() => updatePlayer(idx, { color: c })}
-                              className={`w-5 h-5 rounded-full border border-slate-950/60 transition-transform ${
-                                p.color === c
-                                  ? 'ring-2 ring-amber-300 scale-110'
-                                  : 'opacity-55 hover:opacity-90'
-                              }`}
-                              style={{ backgroundColor: c }}
-                            />
-                          ))}
+                          {PLAYER_COLORS.map((c) => {
+                            const takenBy = players.find(
+                              (other, i) => i !== idx && other.color === c
+                            );
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                disabled={Boolean(takenBy)}
+                                onClick={() => updatePlayer(idx, { color: c })}
+                                title={
+                                  takenBy
+                                    ? `Колір зайнято: ${takenBy.name}`
+                                    : 'Обрати колір'
+                                }
+                                className={`w-5 h-5 rounded-full border border-slate-950/60 transition-transform ${
+                                  p.color === c
+                                    ? 'ring-2 ring-amber-300 scale-110'
+                                    : takenBy
+                                      ? 'opacity-15 cursor-not-allowed'
+                                      : 'opacity-65 hover:opacity-100'
+                                }`}
+                                style={{ backgroundColor: c }}
+                              />
+                            );
+                          })}
                         </div>
 
                         <select
@@ -343,11 +379,21 @@ export const SetupScreen: React.FC = () => {
                           }
                           className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm shrink-0"
                         >
-                          {AVATAR_OPTIONS.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {a.emoji} {a.label}
-                            </option>
-                          ))}
+                          {AVATAR_OPTIONS.map((a) => {
+                            const takenBy = players.find(
+                              (other, i) => i !== idx && other.avatar === a.id
+                            );
+                            return (
+                              <option
+                                key={a.id}
+                                value={a.id}
+                                disabled={Boolean(takenBy)}
+                              >
+                                {a.emoji} {a.label}
+                                {takenBy ? ' (зайнято)' : ''}
+                              </option>
+                            );
+                          })}
                         </select>
 
                         <input

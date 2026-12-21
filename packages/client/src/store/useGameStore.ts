@@ -27,6 +27,25 @@ const STORAGE_KEY = 'monopoly_ukraine_saved_game_v1';
 const ONLINE_ROOM_KEY = 'monopoly_ukraine_online_room_v1';
 const THEME_STORAGE_KEY = 'monopoly_ukraine_board_theme_v1';
 const PLAYER_ANIM_SPEED_KEY = 'monopoly_ukraine_player_anim_speed_v1';
+const ANIMATIONS_ENABLED_KEY = 'monopoly_ukraine_animations_enabled_v1';
+
+function loadAnimationsEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(ANIMATIONS_ENABLED_KEY);
+    if (raw === '0' || raw === 'false') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function persistAnimationsEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(ANIMATIONS_ENABLED_KEY, enabled ? '1' : '0');
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function loadPlayerAnimSpeed(): number {
   try {
@@ -274,6 +293,7 @@ interface GameStore {
   boardTheme: BoardTheme;
   botSpeedMs: number;
   playerAnimSpeedMs: number;
+  animationsEnabled: boolean;
 
   // Online Multiplayer State (Socket.io or PHP Hosting)
   onlineTransport: OnlineTransportMode | null;
@@ -349,6 +369,7 @@ interface GameStore {
   cycleBoardTheme: () => void;
   setBotSpeed: (ms: number) => void;
   setPlayerAnimSpeed: (ms: number) => void;
+  toggleAnimations: () => void;
 }
 
 let listenersAttached = false;
@@ -369,9 +390,9 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       if (path.length >= 2 && roller) {
         const stepsCount = path.length - 1;
-        const { botSpeedMs, playerAnimSpeedMs } = get();
+        const { botSpeedMs, playerAnimSpeedMs, animationsEnabled } = get();
 
-        if (!roller.isBot && playerAnimSpeedMs === 0) {
+        if (!animationsEnabled || (!roller.isBot && playerAnimSpeedMs === 0)) {
           nextMovingToken = null;
           nextSelectedCell = path[path.length - 1];
         } else {
@@ -461,7 +482,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     const now = Date.now();
     const newDeltas: BalanceDelta[] = [];
-    if (prev && prev.roomId === next.roomId) {
+    if (get().animationsEnabled && prev && prev.roomId === next.roomId) {
       for (const nextPlayer of next.players) {
         const prevPlayer = prev.players.find((p) => p.id === nextPlayer.id);
         if (prevPlayer && nextPlayer.balance !== prevPlayer.balance) {
@@ -592,6 +613,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     boardTheme: loadBoardTheme(),
     botSpeedMs: 650,
     playerAnimSpeedMs: loadPlayerAnimSpeed(),
+    animationsEnabled: loadAnimationsEnabled(),
 
     onlineTransport: null,
     phpRoomVersion: 0,
@@ -1499,5 +1521,16 @@ export const useGameStore = create<GameStore>((set, get) => {
       persistPlayerAnimSpeed(ms);
       set({ playerAnimSpeedMs: ms });
     },
+
+    toggleAnimations: () =>
+      set((s) => {
+        const nextVal = !s.animationsEnabled;
+        persistAnimationsEnabled(nextVal);
+        return {
+          animationsEnabled: nextVal,
+          movingToken: nextVal ? s.movingToken : null,
+          balanceDeltas: nextVal ? s.balanceDeltas : [],
+        };
+      }),
   };
 });

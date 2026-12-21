@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useGameStore } from '../../store/useGameStore';
 
 interface Dice3DProps {
   dice: [number, number];
@@ -99,11 +100,12 @@ export const Dice3D: React.FC<Dice3DProps> = ({
   rollSeq,
   size = 'md',
 }) => {
+  const animationsEnabled = useGameStore((s) => s.animationsEnabled);
   const [displayDice, setDisplayDice] = useState<[number, number]>(dice);
   const [isRolling, setIsRolling] = useState(false);
 
   useEffect(() => {
-    if (rollSeq <= 0) {
+    if (rollSeq <= 0 || !animationsEnabled) {
       setDisplayDice(dice);
       setIsRolling(false);
       return;
@@ -134,7 +136,7 @@ export const Dice3D: React.FC<Dice3DProps> = ({
       window.clearInterval(interval);
       window.clearTimeout(stopTimer);
     };
-  }, [rollSeq, dice[0], dice[1]]);
+  }, [rollSeq, dice[0], dice[1], animationsEnabled]);
 
   const isDouble = dice[0] === dice[1];
   const sum = dice[0] + dice[1];

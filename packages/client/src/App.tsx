@@ -7,6 +7,7 @@ import {
   Home,
   Keyboard,
   Palette,
+  Sparkles,
   Zap,
 } from 'lucide-react';
 import { useGameStore } from './store/useGameStore';
@@ -70,6 +71,8 @@ export const App: React.FC = () => {
   const setBotSpeed = useGameStore((s) => s.setBotSpeed);
   const playerAnimSpeedMs = useGameStore((s) => s.playerAnimSpeedMs);
   const setPlayerAnimSpeed = useGameStore((s) => s.setPlayerAnimSpeed);
+  const animationsEnabled = useGameStore((s) => s.animationsEnabled);
+  const toggleAnimations = useGameStore((s) => s.toggleAnimations);
   const exportGameJson = useGameStore((s) => s.exportGameJson);
   const openHotkeysModal = useGameStore((s) => s.openHotkeysModal);
 
@@ -101,7 +104,11 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div
+      className={`min-h-screen bg-slate-950 text-slate-100 flex flex-col ${
+        animationsEnabled ? '' : 'no-animations'
+      }`}
+    >
       {/* Compact Top Navigation Bar */}
       <header className="bg-slate-900/90 border-b border-slate-800 px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -172,6 +179,28 @@ export const App: React.FC = () => {
               </option>
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleAnimations}
+            title={
+              animationsEnabled
+                ? 'Анімації увімкнено — натисніть, щоб вимкнути для економії ресурсів'
+                : 'Анімації вимкнено (режим економії) — натисніть, щоб увімкнути'
+            }
+            className={`px-2 py-1.5 border rounded-lg text-xs font-bold inline-flex items-center gap-1 transition ${
+              animationsEnabled
+                ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-amber-300'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-500 line-through'
+            }`}
+          >
+            <Sparkles
+              className={`w-3.5 h-3.5 ${
+                animationsEnabled ? 'text-amber-300' : 'text-slate-500'
+              }`}
+            />
+            <span className="hidden sm:inline">Анімації</span>
+          </button>
 
           <button
             type="button"

@@ -124,6 +124,15 @@
   animation: float-money-badge 1.85s ease-out forwards;
 }
 
+/* Battery / low-power mode: disable animations & transitions across the app */
+.no-animations *,
+.no-animations *::before,
+.no-animations *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
 /* Desktop (+3px font size boost across all text utilities, preserving mobile layout & spacing) */
 @media (min-width: 1024px) {
   body {
