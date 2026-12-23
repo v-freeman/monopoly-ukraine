@@ -2117,6 +2117,39 @@ export function applyGameAction(
           'trade'
         );
       }
+
+      // Record rejection memory so bots wait & escalate instead of repeating the same offer
+      if (trade.requestPropertyIds.length > 0) {
+        if (!state.rejectedTrades) state.rejectedTrades = [];
+        for (const reqCid of trade.requestPropertyIds) {
+          const existing = state.rejectedTrades.find(
+            (r) =>
+              r.fromPlayerId === trade.fromPlayerId &&
+              r.toPlayerId === trade.toPlayerId &&
+              r.requestedCellId === reqCid
+          );
+          if (existing) {
+            existing.rejectCount += 1;
+            existing.lastTurn = state.turnNumber;
+            existing.lastOfferCash = trade.offerCash;
+            existing.lastOfferPropertyIds = [...trade.offerPropertyIds];
+          } else {
+            state.rejectedTrades.push({
+              fromPlayerId: trade.fromPlayerId,
+              toPlayerId: trade.toPlayerId,
+              requestedCellId: reqCid,
+              lastTurn: state.turnNumber,
+              rejectCount: 1,
+              lastOfferCash: trade.offerCash,
+              lastOfferPropertyIds: [...trade.offerPropertyIds],
+            });
+          }
+        }
+        if (state.rejectedTrades.length > 60) {
+          state.rejectedTrades = state.rejectedTrades.slice(-60);
+        }
+      }
+
       state.activeTrade = null;
       state.phase = state.pendingDebt ? 'DEBT_RESOLUTION' : 'MANAGEMENT';
       return state;

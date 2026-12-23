@@ -178,6 +178,16 @@ export interface TradeOffer {
   counterCount?: number;
 }
 
+export interface RejectedTradeMemory {
+  fromPlayerId: string;
+  toPlayerId: string;
+  requestedCellId: number;
+  lastTurn: number;
+  rejectCount: number;
+  lastOfferCash: number;
+  lastOfferPropertyIds: number[];
+}
+
 export interface TurnOrderRollEntry {
   playerId: string;
   dice: [number, number] | null;
@@ -278,6 +288,7 @@ export interface GameState {
   pendingDebt: PendingDebt | null;
   activeAuction: AuctionState | null;
   activeTrade: TradeOffer | null;
+  rejectedTrades?: RejectedTradeMemory[];
   winnerId: string | null;
   activeEvent?: ActiveSeasonalEvent | null;
   startedAt?: number;

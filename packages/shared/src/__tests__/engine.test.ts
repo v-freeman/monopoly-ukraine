@@ -866,4 +866,66 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(state.players[0].balance).toBe(beforePass + 125);
     expect(state.players[0].loanRemainingPayments).toBe(4);
   });
+
+  it('bot remembers rejected trades, waits 3 turns, escalates offer, and backs off after 3 rejections', () => {
+    let state = createInitialGameState(
+      [
+        { ...SAMPLE_PLAYERS[0], isBot: true, botPersonality: 'balanced' },
+        { ...SAMPLE_PLAYERS[1], isBot: false },
+      ],
+      {},
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    state.phase = 'MANAGEMENT';
+    state.turnIndex = 0;
+    state.turnNumber = 1;
+    // Give bot 2 of 3 orange streets (16, 18) and human the 3rd (19)
+    state.properties[16].ownerId = 'p-1';
+    state.properties[18].ownerId = 'p-1';
+    state.properties[19].ownerId = 'p-2';
+    state.players[0].balance = 2000;
+
+    // 1st offer
+    const offer1 = computeNextBotAction(state, UKRAINE_BOARD);
+    expect(offer1?.type).toBe('PROPOSE_TRADE');
+    if (offer1?.type !== 'PROPOSE_TRADE') return;
+    const cash1 = offer1.offer.offerCash;
+
+    state = applyGameAction(state, offer1);
+    state = applyGameAction(state, { type: 'REJECT_TRADE', playerId: 'p-2' });
+    expect(state.rejectedTrades?.length).toBe(1);
+    expect(state.rejectedTrades?.[0].rejectCount).toBe(1);
+
+    // 2 turns later (within 3-turn cooldown): bot should NOT re-propose for cell 19
+    state.turnNumber = 3;
+    const duringCooldown = computeNextBotAction(state, UKRAINE_BOARD);
+    expect(duringCooldown?.type).not.toBe('PROPOSE_TRADE');
+
+    // 3 turns later (turn 4): bot comes back with STRICTLY HIGHER cash offer
+    state.turnNumber = 4;
+    const offer2 = computeNextBotAction(state, UKRAINE_BOARD);
+    expect(offer2?.type).toBe('PROPOSE_TRADE');
+    if (offer2?.type !== 'PROPOSE_TRADE') return;
+    expect(offer2.offer.offerCash).toBeGreaterThan(cash1);
+
+    // Reject 2nd and 3rd offers
+    state = applyGameAction(state, offer2);
+    state = applyGameAction(state, { type: 'REJECT_TRADE', playerId: 'p-2' });
+    state.turnNumber = 7;
+    const offer3 = computeNextBotAction(state, UKRAINE_BOARD);
+    expect(offer3?.type).toBe('PROPOSE_TRADE');
+    if (offer3?.type !== 'PROPOSE_TRADE') return;
+    expect(offer3.offer.offerCash).toBeGreaterThan(offer2.offer.offerCash);
+    state = applyGameAction(state, offer3);
+    state = applyGameAction(state, { type: 'REJECT_TRADE', playerId: 'p-2' });
+    expect(state.rejectedTrades?.[0].rejectCount).toBe(3);
+
+    // After 3 rejections, bot backs off even after 5 turns
+    state.turnNumber = 12;
+    const afterMaxRejects = computeNextBotAction(state, UKRAINE_BOARD);
+    expect(afterMaxRejects?.type).not.toBe('PROPOSE_TRADE');
+  });
 });

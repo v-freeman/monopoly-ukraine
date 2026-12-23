@@ -4,6 +4,7 @@ import {
   GameAction,
   GameState,
   Player,
+  RejectedTradeMemory,
   TradeOffer,
 } from '../types';
 import {
@@ -299,6 +300,87 @@ function tryBuildBotCounterOffer(
   };
 }
 
+const TRADE_REJECT_COOLDOWN_TURNS = 3;
+const TRADE_MAX_REJECT_BACKOFF_TURNS = 12;
+
+function getRejectionMemory(
+  state: GameState,
+  botId: string,
+  partnerId: string,
+  targetCellId: number
+): RejectedTradeMemory | undefined {
+  return state.rejectedTrades?.find(
+    (r) =>
+      r.fromPlayerId === botId &&
+      r.toPlayerId === partnerId &&
+      r.requestedCellId === targetCellId
+  );
+}
+
+function isTargetOnCooldown(
+  state: GameState,
+  mem: RejectedTradeMemory | undefined
+): boolean {
+  if (!mem) return false;
+  const elapsed = state.turnNumber - mem.lastTurn;
+  if (mem.rejectCount >= 3) {
+    return elapsed < TRADE_MAX_REJECT_BACKOFF_TURNS;
+  }
+  return elapsed < TRADE_REJECT_COOLDOWN_TURNS;
+}
+
+function samePropertySet(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort((x, y) => x - y);
+  const sb = [...b].sort((x, y) => x - y);
+  return sa.every((val, i) => val === sb[i]);
+}
+
+function isWorseOrSameAsRejected(
+  mem: RejectedTradeMemory | undefined,
+  offerPropertyIds: number[],
+  offerCash: number,
+  offerJailCards: number
+): boolean {
+  if (!mem) return false;
+  return (
+    samePropertySet(offerPropertyIds, mem.lastOfferPropertyIds) &&
+    offerCash <= mem.lastOfferCash &&
+    offerJailCards === 0
+  );
+}
+
+function getPersonalityTradeParams(bot: Player): {
+  baseCashMult: number;
+  cashStepPerReject: number;
+  swapStepCash: number;
+  maxRejectPartnerFloor: number;
+} {
+  switch (bot.botPersonality) {
+    case 'aggressive':
+      return {
+        baseCashMult: 1.7,
+        cashStepPerReject: 0.25,
+        swapStepCash: 60,
+        maxRejectPartnerFloor: -140,
+      };
+    case 'cautious':
+      return {
+        baseCashMult: 1.35,
+        cashStepPerReject: 0.15,
+        swapStepCash: 30,
+        maxRejectPartnerFloor: -200,
+      };
+    default:
+      return {
+        baseCashMult: 1.55,
+        cashStepPerReject: 0.2,
+        swapStepCash: 45,
+        maxRejectPartnerFloor: -170,
+      };
+  }
+}
+
 function tryProposeSmartBotTrade(
   state: GameState,
   board: BoardConfig,
@@ -317,6 +399,7 @@ function tryProposeSmartBotTrade(
   if (alreadyTradedThisTurn) return null;
 
   const reserve = getReserveThreshold(bot);
+  const params = getPersonalityTradeParams(bot);
   const allGroups: ColorGroup[] = [
     'orange',
     'red',
@@ -328,6 +411,7 @@ function tryProposeSmartBotTrade(
     'green',
   ];
 
+  // 1. Primary goal: complete a color monopoly
   for (const group of allGroups) {
     const groupCells = getGroupCells(board, group);
     const ownedByBot = groupCells.filter(
@@ -355,79 +439,61 @@ function tryProposeSmartBotTrade(
       continue;
     }
 
-    // Check if bot has a singleton street that partner wants, or enough cash
-    const botSingletons = board.cells.filter((c) => {
+    const mem = getRejectionMemory(state, bot.id, partner.id, targetCell.id);
+    if (isTargetOnCooldown(state, mem)) {
+      continue;
+    }
+    const rejectCount = mem ? Math.min(mem.rejectCount, 2) : 0;
+
+    // Collect bot's tradable singleton streets (never breaking a 2/3 near-monopoly)
+    const allBotSingletons = board.cells.filter((c) => {
       if (c.type !== 'STREET' || !c.group || c.group === group) return false;
       if (!isTradableProperty(state, board, bot.id, c.id)) return false;
       const gCells = getGroupCells(board, c.group);
       const botCount = gCells.filter(
         (gc) => state.properties[gc.id]?.ownerId === bot.id
       ).length;
+      return botCount === 1;
+    });
+
+    // Prioritize streets that help the partner's own color groups!
+    const partnerDesired = allBotSingletons.filter((c) => {
+      if (!c.group) return false;
+      const gCells = getGroupCells(board, c.group);
       const partnerCount = gCells.filter(
         (gc) => state.properties[gc.id]?.ownerId === partner.id
       ).length;
-      return botCount === 1 && partnerCount >= 1;
+      return partnerCount >= 1;
     });
 
-    if (botSingletons.length > 0) {
-      const giveCell = botSingletons[0];
-      const priceDiff = (targetCell.price ?? 150) - (giveCell.price ?? 150);
-      const rawExtra =
-        priceDiff > 0 ? Math.min(priceDiff + 50, Math.max(0, bot.balance - reserve)) : 0;
-      const extraCash = Math.floor(rawExtra / 10) * 10;
-      const offerJailCards =
-        extraCash < priceDiff && bot.jailFreeCards > 0 && !bot.inJail ? 1 : 0;
-
-      const candidate: TradeOffer = {
-        id: 'sim-swap',
-        fromPlayerId: bot.id,
-        toPlayerId: partner.id,
-        offerCash: extraCash,
-        requestCash: 0,
-        offerPropertyIds: [giveCell.id],
-        requestPropertyIds: [targetCell.id],
-        offerJailCards,
-        requestJailCards: 0,
-      };
-
-      const selfScore = evaluateTradeForPlayer(state, board, bot.id, candidate);
-      const partnerScore = evaluateTradeForPlayer(
-        state,
-        board,
-        partner.id,
-        candidate
+    // On retries (rejectCount >= 1), try offering a DIFFERENT street or 2-for-1 before repeating
+    if (rejectCount >= 1 && allBotSingletons.length >= 2) {
+      // Try 2-for-1 city swap (two smaller streets for the target street)
+      const sortedSmall = [...allBotSingletons].sort(
+        (a, b) => (a.price ?? 100) - (b.price ?? 100)
       );
-      if (
-        bot.balance >= extraCash &&
-        selfScore > 0 &&
-        (!partner.isBot || partnerScore >= -180)
-      ) {
-        return {
-          type: 'PROPOSE_TRADE',
-          playerId: bot.id,
-          offer: {
-            toPlayerId: partner.id,
-            offerCash: extraCash,
-            requestCash: 0,
-            offerPropertyIds: [giveCell.id],
-            requestPropertyIds: [targetCell.id],
-            offerJailCards,
-            requestJailCards: 0,
-          },
-        };
-      }
-    } else {
-      // Cash offer if bot has plenty of money
-      const cashOffer =
-        Math.round(((targetCell.price ?? 150) * 1.65) / 10) * 10;
-      if (bot.balance - cashOffer >= reserve + 100) {
+      const pair = [sortedSmall[0], sortedSmall[1]];
+      const pairIds = pair.map((c) => c.id);
+      const pairPrice = (pair[0].price ?? 100) + (pair[1].price ?? 100);
+      const rawExtra =
+        (targetCell.price ?? 150) > pairPrice
+          ? Math.min(
+              (targetCell.price ?? 150) - pairPrice + rejectCount * params.swapStepCash,
+              Math.max(0, bot.balance - reserve)
+            )
+          : rejectCount >= 2
+            ? Math.min(params.swapStepCash, Math.max(0, bot.balance - reserve))
+            : 0;
+      const extraCash = Math.floor(rawExtra / 10) * 10;
+
+      if (!isWorseOrSameAsRejected(mem, pairIds, extraCash, 0)) {
         const candidate: TradeOffer = {
-          id: 'sim-cash',
+          id: 'sim-2for1',
           fromPlayerId: bot.id,
           toPlayerId: partner.id,
-          offerCash: cashOffer,
+          offerCash: extraCash,
           requestCash: 0,
-          offerPropertyIds: [],
+          offerPropertyIds: pairIds,
           requestPropertyIds: [targetCell.id],
           offerJailCards: 0,
           requestJailCards: 0,
@@ -439,15 +505,19 @@ function tryProposeSmartBotTrade(
           partner.id,
           candidate
         );
-        if (selfScore > 0 && (!partner.isBot || partnerScore >= -150)) {
+        if (
+          bot.balance >= extraCash &&
+          selfScore > 0 &&
+          (!partner.isBot || partnerScore >= params.maxRejectPartnerFloor)
+        ) {
           return {
             type: 'PROPOSE_TRADE',
             playerId: bot.id,
             offer: {
               toPlayerId: partner.id,
-              offerCash: cashOffer,
+              offerCash: extraCash,
               requestCash: 0,
-              offerPropertyIds: [],
+              offerPropertyIds: pairIds,
               requestPropertyIds: [targetCell.id],
               offerJailCards: 0,
               requestJailCards: 0,
@@ -456,9 +526,128 @@ function tryProposeSmartBotTrade(
         }
       }
     }
+
+    // 1-for-1 swap (escalating cash + jail card or switching offered street after rejection)
+    if (partnerDesired.length > 0) {
+      const freshPick =
+        mem && mem.lastOfferPropertyIds.length === 1
+          ? partnerDesired.find((c) => c.id !== mem.lastOfferPropertyIds[0])
+          : undefined;
+      const giveCell = freshPick ?? partnerDesired[0];
+      const priceDiff = (targetCell.price ?? 150) - (giveCell.price ?? 150);
+      const baseExtra = Math.max(0, priceDiff) + 50;
+      const escalatedExtra = baseExtra + rejectCount * params.swapStepCash;
+      const minToBeat =
+        mem && samePropertySet([giveCell.id], mem.lastOfferPropertyIds)
+          ? mem.lastOfferCash + params.swapStepCash
+          : 0;
+      const desiredExtra = Math.max(escalatedExtra, minToBeat);
+      const maxAffordable = Math.max(0, bot.balance - reserve);
+      const extraCash = Math.floor(Math.min(desiredExtra, maxAffordable) / 10) * 10;
+      const offerJailCards =
+        (extraCash < desiredExtra || rejectCount >= 1) &&
+        bot.jailFreeCards > 0 &&
+        !bot.inJail
+          ? 1
+          : 0;
+
+      if (!isWorseOrSameAsRejected(mem, [giveCell.id], extraCash, offerJailCards)) {
+        const candidate: TradeOffer = {
+          id: 'sim-swap',
+          fromPlayerId: bot.id,
+          toPlayerId: partner.id,
+          offerCash: extraCash,
+          requestCash: 0,
+          offerPropertyIds: [giveCell.id],
+          requestPropertyIds: [targetCell.id],
+          offerJailCards,
+          requestJailCards: 0,
+        };
+
+        const selfScore = evaluateTradeForPlayer(state, board, bot.id, candidate);
+        const partnerScore = evaluateTradeForPlayer(
+          state,
+          board,
+          partner.id,
+          candidate
+        );
+        if (
+          bot.balance >= extraCash &&
+          selfScore > 0 &&
+          (!partner.isBot || partnerScore >= params.maxRejectPartnerFloor)
+        ) {
+          return {
+            type: 'PROPOSE_TRADE',
+            playerId: bot.id,
+            offer: {
+              toPlayerId: partner.id,
+              offerCash: extraCash,
+              requestCash: 0,
+              offerPropertyIds: [giveCell.id],
+              requestPropertyIds: [targetCell.id],
+              offerJailCards,
+              requestJailCards: 0,
+            },
+          };
+        }
+      }
+    }
+
+    // Pure Cash Offer (escalating price after each rejection!)
+    const cashMult =
+      params.baseCashMult + rejectCount * params.cashStepPerReject;
+    let cashOffer =
+      Math.round(((targetCell.price ?? 150) * cashMult) / 10) * 10;
+    if (mem && mem.lastOfferPropertyIds.length === 0) {
+      cashOffer = Math.max(cashOffer, mem.lastOfferCash + params.swapStepCash);
+    }
+    const offerJailCards =
+      rejectCount >= 1 && bot.jailFreeCards > 0 && !bot.inJail ? 1 : 0;
+
+    if (
+      bot.balance - cashOffer >= reserve + 80 &&
+      !isWorseOrSameAsRejected(mem, [], cashOffer, offerJailCards)
+    ) {
+      const candidate: TradeOffer = {
+        id: 'sim-cash',
+        fromPlayerId: bot.id,
+        toPlayerId: partner.id,
+        offerCash: cashOffer,
+        requestCash: 0,
+        offerPropertyIds: [],
+        requestPropertyIds: [targetCell.id],
+        offerJailCards,
+        requestJailCards: 0,
+      };
+      const selfScore = evaluateTradeForPlayer(state, board, bot.id, candidate);
+      const partnerScore = evaluateTradeForPlayer(
+        state,
+        board,
+        partner.id,
+        candidate
+      );
+      if (
+        selfScore > 0 &&
+        (!partner.isBot || partnerScore >= params.maxRejectPartnerFloor)
+      ) {
+        return {
+          type: 'PROPOSE_TRADE',
+          playerId: bot.id,
+          offer: {
+            toPlayerId: partner.id,
+            offerCash: cashOffer,
+            requestCash: 0,
+            offerPropertyIds: [],
+            requestPropertyIds: [targetCell.id],
+            offerJailCards,
+            requestJailCards: 0,
+          },
+        };
+      }
+    }
   }
 
-  // Secondary opportunity: acquire a Railroad if bot already owns 2-3 railroads
+  // 2. Secondary goal: acquire a Railroad if bot already owns 2-3 railroads
   const railroads = board.cells.filter((c) => c.type === 'RAILROAD');
   const botRailroads = railroads.filter(
     (c) => state.properties[c.id]?.ownerId === bot.id
@@ -474,13 +663,28 @@ function tryProposeSmartBotTrade(
       const partnerRails = railroads.filter(
         (r) => state.properties[r.id]?.ownerId === partner.id
       ).length;
-      return partnerRails === 1 && isTradableProperty(state, board, partner.id, c.id);
+      if (partnerRails !== 1 || !isTradableProperty(state, board, partner.id, c.id)) {
+        return false;
+      }
+      const mem = getRejectionMemory(state, bot.id, partner.id, c.id);
+      return !isTargetOnCooldown(state, mem);
     });
 
     if (targetRail) {
       const partnerId = state.properties[targetRail.id].ownerId!;
-      const cashOffer = Math.round(((targetRail.price ?? 200) * 1.4) / 10) * 10;
-      if (bot.balance - cashOffer >= reserve + 180) {
+      const mem = getRejectionMemory(state, bot.id, partnerId, targetRail.id);
+      const rejectCount = mem ? Math.min(mem.rejectCount, 2) : 0;
+      let cashOffer =
+        Math.round(
+          ((targetRail.price ?? 200) * (1.4 + rejectCount * 0.2)) / 10
+        ) * 10;
+      if (mem && mem.lastOfferPropertyIds.length === 0) {
+        cashOffer = Math.max(cashOffer, mem.lastOfferCash + 40);
+      }
+      if (
+        bot.balance - cashOffer >= reserve + 150 &&
+        !isWorseOrSameAsRejected(mem, [], cashOffer, 0)
+      ) {
         return {
           type: 'PROPOSE_TRADE',
           playerId: bot.id,
@@ -490,6 +694,57 @@ function tryProposeSmartBotTrade(
             requestCash: 0,
             offerPropertyIds: [],
             requestPropertyIds: [targetRail.id],
+            offerJailCards: 0,
+            requestJailCards: 0,
+          },
+        };
+      }
+    }
+  }
+
+  // 3. Secondary goal: complete Infrastructure (Utilities 2/2)
+  const utilities = board.cells.filter((c) => c.type === 'UTILITY');
+  const botUtilities = utilities.filter(
+    (c) => state.properties[c.id]?.ownerId === bot.id
+  );
+  if (botUtilities.length === 1 && utilities.length === 2) {
+    const targetUtil = utilities.find((c) => {
+      const ownerId = state.properties[c.id]?.ownerId;
+      if (!ownerId || ownerId === bot.id) return false;
+      const partner = state.players.find(
+        (p) => p.id === ownerId && !p.isBankrupt
+      );
+      if (!partner || !isTradableProperty(state, board, partner.id, c.id)) {
+        return false;
+      }
+      const mem = getRejectionMemory(state, bot.id, partner.id, c.id);
+      return !isTargetOnCooldown(state, mem);
+    });
+
+    if (targetUtil) {
+      const partnerId = state.properties[targetUtil.id].ownerId!;
+      const mem = getRejectionMemory(state, bot.id, partnerId, targetUtil.id);
+      const rejectCount = mem ? Math.min(mem.rejectCount, 2) : 0;
+      let cashOffer =
+        Math.round(
+          ((targetUtil.price ?? 150) * (1.45 + rejectCount * 0.2)) / 10
+        ) * 10;
+      if (mem && mem.lastOfferPropertyIds.length === 0) {
+        cashOffer = Math.max(cashOffer, mem.lastOfferCash + 30);
+      }
+      if (
+        bot.balance - cashOffer >= reserve + 140 &&
+        !isWorseOrSameAsRejected(mem, [], cashOffer, 0)
+      ) {
+        return {
+          type: 'PROPOSE_TRADE',
+          playerId: bot.id,
+          offer: {
+            toPlayerId: partnerId,
+            offerCash: cashOffer,
+            requestCash: 0,
+            offerPropertyIds: [],
+            requestPropertyIds: [targetUtil.id],
             offerJailCards: 0,
             requestJailCards: 0,
           },

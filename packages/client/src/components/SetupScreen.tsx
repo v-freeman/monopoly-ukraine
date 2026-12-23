@@ -180,7 +180,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                <span>Українське видання • Онлайн + PWA • v1.8.1</span>
+                <span>Українське видання • Онлайн + PWA • v1.8.2</span>
                 <a
                   href="https://github.com/v-freeman/monopoly-ukraine"
                   target="_blank"
