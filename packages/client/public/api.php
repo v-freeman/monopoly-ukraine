@@ -312,7 +312,13 @@ switch ($op) {
                     'houseBuildLimit' => 'ONE_PER_CELL',
                     'jailRentRule' => 'COLLECT',
                     'fastMode' => false,
+                    'starterDraft' => false,
                     'turnTimerSeconds' => 0,
+                    'seasonalEvents' => false,
+                    'gameTimeLimitMinutes' => 0,
+                    'limitTradesPerTurn' => false,
+                    'allowTradeMortgaged' => true,
+                    'enableBankLoan' => false,
                 ),
                 'seats' => array(
                     array(
@@ -717,9 +723,27 @@ switch ($op) {
             if (!$isHost) {
                 return array('ok' => false, 'error' => 'Тільки ведучий змінює правила');
             }
+            $allowedSettingKeys = array(
+                'startingCash',
+                'salary',
+                'enableAuctions',
+                'doubleRentOnMonopoly',
+                'freeParkingJackpot',
+                'houseBuildMode',
+                'houseBuildLimit',
+                'jailRentRule',
+                'fastMode',
+                'starterDraft',
+                'turnTimerSeconds',
+                'seasonalEvents',
+                'gameTimeLimitMinutes',
+                'limitTradesPerTurn',
+                'allowTradeMortgaged',
+                'enableBankLoan',
+            );
             if (isset($input['settings']) && is_array($input['settings'])) {
                 foreach ($input['settings'] as $k => $v) {
-                    if (array_key_exists($k, $room['settings'])) {
+                    if (in_array($k, $allowedSettingKeys, true)) {
                         $room['settings'][$k] = $v;
                     }
                 }
@@ -776,6 +800,9 @@ switch ($op) {
                 return array('ok' => false, 'error' => 'Активну гру не знайдено');
             }
 
+            $actorId = isset($input['actorId']) ? (string)$input['actorId'] : '';
+            $actionType = isset($input['actionType']) ? (string)$input['actionType'] : '';
+
             $callerId = '';
             foreach ($room['seats'] as $s) {
                 if (empty($s['isBot']) && isset($s['sessionToken']) && $s['sessionToken'] === $sessionToken) {
@@ -783,7 +810,8 @@ switch ($op) {
                     break;
                 }
             }
-            if ($callerId === '') {
+            $isSpectatorChat = ($callerId === '' && $actorId === 'spectator' && $actionType === 'SEND_CHAT');
+            if ($callerId === '' && !$isSpectatorChat) {
                 return array('ok' => false, 'error' => 'Недійсна сесія гравця');
             }
 
@@ -798,8 +826,6 @@ switch ($op) {
                 );
             }
 
-            $actorId = isset($input['actorId']) ? (string)$input['actorId'] : '';
-            $actionType = isset($input['actionType']) ? (string)$input['actionType'] : '';
             $nextState = isset($input['nextGameState']) ? $input['nextGameState'] : null;
             if (!is_array($nextState)) {
                 return array('ok' => false, 'error' => 'Некоректний стан гри');
@@ -817,7 +843,7 @@ switch ($op) {
             }
 
             $authorized = false;
-            if ($actorId === $callerId) {
+            if ($isSpectatorChat || $actorId === $callerId) {
                 $authorized = true;
             } elseif ($actorIsBot && $callerId === $botDriverId) {
                 $authorized = true;
