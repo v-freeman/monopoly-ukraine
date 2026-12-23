@@ -797,4 +797,39 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(state.phase).toBe('GAME_OVER');
     expect(state.winnerId).toBe('p-3');
   });
+
+  it('supports STARTER_DRAFT picking 2 cities per player and SEND_CHAT', () => {
+    let state = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { starterDraft: true },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    expect(state.phase).toBe('STARTER_DRAFT');
+
+    // p-1 picks Ужгород (1), p-2 picks Луцьк (8), p-1 picks Тернопіль (6), p-2 picks Чернівці (3)
+    state = applyGameAction(state, { type: 'DRAFT_PICK_CELL', playerId: 'p-1', cellId: 1 });
+    expect(state.properties[1].ownerId).toBe('p-1');
+    // p-2 cannot pick already owned cell 1
+    const dup = applyGameAction(state, { type: 'DRAFT_PICK_CELL', playerId: 'p-2', cellId: 1 });
+    expect(dup.properties[1].ownerId).toBe('p-1');
+
+    state = applyGameAction(state, { type: 'DRAFT_PICK_CELL', playerId: 'p-2', cellId: 8 });
+    // p-1 cannot complete brown monopoly (3) during draft
+    const blockedMono = applyGameAction(state, { type: 'DRAFT_PICK_CELL', playerId: 'p-1', cellId: 3 });
+    expect(blockedMono.properties[3].ownerId).toBeNull();
+
+    state = applyGameAction(state, { type: 'DRAFT_PICK_CELL', playerId: 'p-1', cellId: 6 });
+    state = applyGameAction(state, { type: 'DRAFT_PICK_CELL', playerId: 'p-2', cellId: 3 });
+
+    expect(state.phase).toBe('ROLL_DICE');
+    expect(state.starterDraft).toBeNull();
+
+    // Chat message logged with type 'chat'
+    state = applyGameAction(state, { type: 'SEND_CHAT', playerId: 'p-1', text: 'Всім гарної гри!' });
+    expect(state.logs[0].type).toBe('chat');
+    expect(state.logs[0].text).toContain('Всім гарної гри!');
+  });
 });

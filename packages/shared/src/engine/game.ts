@@ -45,6 +45,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   houseBuildLimit: 'ONE_PER_CELL',
   jailRentRule: 'COLLECT',
   fastMode: false,
+  starterDraft: false,
   turnTimerSeconds: 0,
   seasonalEvents: false,
   gameTimeLimitMinutes: 0,
@@ -196,8 +197,8 @@ export function createInitialGameState(
     ),
   ];
 
-  // Fast Mode: deal 2-3 random starter streets to each player (never completing a full monopoly on turn 0)
-  if (settings.fastMode) {
+  // Fast Mode: deal 2-3 random starter streets to each player (unless Starter Draft is enabled)
+  if (settings.fastMode && !settings.starterDraft) {
     const perPlayerCount = players.length <= 4 ? 3 : 2;
     const pool = shuffle(board.cells.filter((c) => c.type === 'STREET'));
     const grantedByPlayer: Record<string, string[]> = {};
@@ -246,13 +247,28 @@ export function createInitialGameState(
     initialValues[p.id] = nw;
   }
 
+  const useImmediateDraft = skipTurnOrderRoll && Boolean(settings.starterDraft);
+  const initialDraft = useImmediateDraft
+    ? {
+        order: players.map((p) => p.id),
+        currentPickerIndex: 0,
+        remainingPicksByPlayer: Object.fromEntries(
+          players.map((p) => [p.id, 2])
+        ),
+      }
+    : null;
+
   return {
     roomId,
     mode,
     settings,
     turnIndex: 0,
     turnNumber: 1,
-    phase: skipTurnOrderRoll ? 'ROLL_DICE' : 'TURN_ORDER_ROLL',
+    phase: skipTurnOrderRoll
+      ? useImmediateDraft
+        ? 'STARTER_DRAFT'
+        : 'ROLL_DICE'
+      : 'TURN_ORDER_ROLL',
     doublesStreak: 0,
     canRollAgain: false,
     lastDice: null,
@@ -283,6 +299,7 @@ export function createInitialGameState(
           currentRollerId: players[0].id,
           isFinalized: false,
         },
+    starterDraft: initialDraft,
     pendingDebt: null,
     activeAuction: null,
     activeTrade: null,
@@ -941,15 +958,113 @@ export function applyGameAction(
       ) {
         return prevState;
       }
-      state.phase = 'ROLL_DICE';
       state.turnIndex = 0;
       state.lastDice = null;
       state.turnOrder = null;
+      if (state.settings.starterDraft) {
+        state.phase = 'STARTER_DRAFT';
+        state.starterDraft = {
+          order: state.players.map((p) => p.id),
+          currentPickerIndex: 0,
+          remainingPicksByPlayer: Object.fromEntries(
+            state.players.map((p) => [p.id, 2])
+          ),
+        };
+        addLog(
+          state,
+          `🎯 Бліц-драфт на старті! Кожен гравець по черзі обирає 2 стартові міста. Першим обирає ${state.players[0].name}.`,
+          'property'
+        );
+        return state;
+      }
+      state.phase = 'ROLL_DICE';
       addLog(
         state,
         `🚀 Гру розпочато! Першим ходить ${state.players[0].name}.`,
         'info'
       );
+      return state;
+    }
+
+    case 'DRAFT_PICK_CELL': {
+      const draft = state.starterDraft;
+      if (state.phase !== 'STARTER_DRAFT' || !draft) return prevState;
+      const expectedPickerId = draft.order[draft.currentPickerIndex];
+      if (!expectedPickerId || action.playerId !== expectedPickerId) {
+        return prevState;
+      }
+      const picker = getPlayerById(state, expectedPickerId);
+      if (!picker || picker.isBankrupt) return prevState;
+
+      const cell = getCellConfig(board, action.cellId);
+      const prop = state.properties[action.cellId];
+      if (!cell || cell.type !== 'STREET' || !prop || prop.ownerId !== null) {
+        return prevState;
+      }
+
+      // Prevent completing a full color monopoly during starter draft
+      if (cell.group) {
+        const groupCells = getGroupCells(board, cell.group);
+        const alreadyOwned = groupCells.filter(
+          (gc) => state.properties[gc.id]?.ownerId === picker.id
+        ).length;
+        if (alreadyOwned >= groupCells.length - 1) {
+          return prevState;
+        }
+      }
+
+      prop.ownerId = picker.id;
+      draft.remainingPicksByPlayer[picker.id] = Math.max(
+        0,
+        (draft.remainingPicksByPlayer[picker.id] ?? 1) - 1
+      );
+      addLog(
+        state,
+        `🎯 ${picker.name} обирає стартове місто «${cell.name}».`,
+        'property'
+      );
+
+      // Find next player with remaining picks
+      const totalPlayers = draft.order.length;
+      let nextPickerIdx = -1;
+      for (let step = 1; step <= totalPlayers; step++) {
+        const candIdx = (draft.currentPickerIndex + step) % totalPlayers;
+        const candId = draft.order[candIdx];
+        if ((draft.remainingPicksByPlayer[candId] ?? 0) > 0) {
+          nextPickerIdx = candIdx;
+          break;
+        }
+      }
+
+      if (nextPickerIdx === -1) {
+        state.starterDraft = null;
+        state.phase = 'ROLL_DICE';
+        state.turnIndex = 0;
+        addLog(
+          state,
+          `🚀 Бліц-драфт завершено! Першим ходить ${state.players[0].name}.`,
+          'info'
+        );
+      } else {
+        draft.currentPickerIndex = nextPickerIdx;
+        const nextIdx = state.players.findIndex(
+          (p) => p.id === draft.order[nextPickerIdx]
+        );
+        if (nextIdx >= 0) {
+          state.turnIndex = nextIdx;
+        }
+      }
+      return state;
+    }
+
+    case 'SEND_CHAT': {
+      const text = (action.text || '').trim().slice(0, 140);
+      if (!text) return prevState;
+      const sender = getPlayerById(state, action.playerId);
+      const senderName =
+        sender?.name ??
+        (action.playerId === 'spectator' ? 'Спостерігач' : 'Гравець');
+      addLog(state, `💬 ${senderName}: ${text}`, 'chat');
       return state;
     }
 

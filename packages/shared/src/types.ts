@@ -85,6 +85,8 @@ export interface GameSettings {
   jailRentRule: JailRentRule;
   /** Fast game mode: 2-3 random starter cities per player + hotel after 3 houses */
   fastMode?: boolean;
+  /** Starter blitz draft: players take turns picking 2 starting cities */
+  starterDraft?: boolean;
   /** Optional turn/auction timer in seconds (0 = disabled) */
   turnTimerSeconds?: number;
   /** Seasonal regional events triggering periodically during the match */
@@ -187,8 +189,15 @@ export interface TurnOrderState {
   isFinalized: boolean;
 }
 
+export interface StarterDraftState {
+  order: string[];
+  currentPickerIndex: number;
+  remainingPicksByPlayer: Record<string, number>;
+}
+
 export type TurnPhase =
   | 'TURN_ORDER_ROLL'
+  | 'STARTER_DRAFT'
   | 'JAIL_DECISION'
   | 'ROLL_DICE'
   | 'BUY_DECISION'
@@ -203,7 +212,7 @@ export interface GameLogEntry {
   turn: number;
   timestamp: number;
   text: string;
-  type: 'info' | 'money' | 'property' | 'card' | 'alert' | 'trade' | 'auction';
+  type: 'info' | 'money' | 'property' | 'card' | 'alert' | 'trade' | 'auction' | 'chat';
 }
 
 export interface RoomReaction {
@@ -261,6 +270,7 @@ export interface GameState {
   };
   lastCard: CardConfig | null;
   turnOrder?: TurnOrderState | null;
+  starterDraft?: StarterDraftState | null;
   pendingDebt: PendingDebt | null;
   activeAuction: AuctionState | null;
   activeTrade: TradeOffer | null;
@@ -288,6 +298,7 @@ export type GameAction =
       forcedDice?: [number, number];
     }
   | { type: 'START_FIRST_TURN'; playerId: string }
+  | { type: 'DRAFT_PICK_CELL'; playerId: string; cellId: number }
   | { type: 'ROLL_DICE'; playerId: string; forcedDice?: [number, number] }
   | { type: 'PAY_JAIL_FINE'; playerId: string }
   | { type: 'USE_JAIL_CARD'; playerId: string }
@@ -318,5 +329,6 @@ export type GameAction =
   | { type: 'CANCEL_TRADE'; playerId: string }
   | { type: 'DISMISS_CARD'; playerId: string }
   | { type: 'SEND_REACTION'; playerId: string; emoji: string; text?: string }
+  | { type: 'SEND_CHAT'; playerId: string; text: string }
   | { type: 'END_BY_TIME_LIMIT'; playerId: string }
   | { type: 'END_TURN'; playerId: string };

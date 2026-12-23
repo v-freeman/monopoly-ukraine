@@ -162,13 +162,20 @@ export const BoardGrid: React.FC = () => {
   const game = useGameStore((s) => s.game);
   const selectedCellId = useGameStore((s) => s.selectedCellId);
   const highlightedCellIds = useGameStore((s) => s.highlightedCellIds);
+  const rollRangeCells = useGameStore((s) => s.rollRangeCells);
   const movingToken = useGameStore((s) => s.movingToken);
   const showRentHeatmap = useGameStore((s) => s.showRentHeatmap);
   const boardTheme = useGameStore((s) => s.boardTheme);
+  const animationsEnabled = useGameStore((s) => s.animationsEnabled);
   const selectCell = useGameStore((s) => s.selectCell);
   const boardRef = useRef<HTMLDivElement>(null);
 
   if (!game) return null;
+
+  const activePlayerId =
+    animationsEnabled && game.phase !== 'GAME_OVER'
+      ? game.players[game.turnIndex]?.id
+      : undefined;
 
   const steppingCellId = movingToken
     ? movingToken.path[movingToken.stepIndex]
@@ -284,6 +291,10 @@ export const BoardGrid: React.FC = () => {
               }
             }
 
+            const rollRangeEntry = rollRangeCells.find(
+              (rc) => rc.cellId === cell.id
+            );
+
             return (
               <BoardCell
                 key={cell.id}
@@ -293,6 +304,14 @@ export const BoardGrid: React.FC = () => {
                 groupHighlight={groupHighlight}
                 rentHeatmap={rentHeatmap}
                 boardTheme={boardTheme}
+                activePlayerId={activePlayerId}
+                rollRangeType={
+                  rollRangeEntry
+                    ? rollRangeEntry.hot
+                      ? 'hot'
+                      : 'normal'
+                    : 'none'
+                }
                 playersHere={playersHere}
                 isSelected={selectedCellId === cell.id}
                 isMissingTarget={highlightedCellIds.includes(cell.id)}

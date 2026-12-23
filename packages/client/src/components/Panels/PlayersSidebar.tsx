@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
+  canUnmortgageProperty,
   CellConfig,
   COLOR_GROUP_META,
   ColorGroup,
   getGroupCells,
   getPlayerNetWorth,
+  getUnmortgageCost,
   isBuyableCell,
   UKRAINE_BOARD,
 } from '@monopoly/shared';
@@ -15,7 +17,9 @@ import {
   Handshake,
   ScrollText,
   Search,
+  Send,
   Store,
+  Unlock,
   Users,
   Volume2,
   VolumeX,
@@ -79,9 +83,10 @@ export const PlayersSidebar: React.FC = () => {
     null
   );
   const [logFilter, setLogFilter] = useState<
-    'all' | 'money' | 'trade' | 'auction' | 'alert'
+    'all' | 'money' | 'trade' | 'auction' | 'alert' | 'chat'
   >('all');
   const [logSearch, setLogSearch] = useState('');
+  const [chatText, setChatText] = useState('');
 
   if (!game) return null;
 
@@ -338,6 +343,58 @@ export const PlayersSidebar: React.FC = () => {
                           <Handshake className="w-3 h-3" /> Обмін
                         </button>
                       )}
+                    {player.id === currentPlayer.id &&
+                      game.phase === 'MANAGEMENT' &&
+                      canControlPlayer(game, myPlayerId, player) &&
+                      (() => {
+                        const mortgaged = ownedCells
+                          .filter(
+                            (c) =>
+                              game.properties[c.id]?.isMortgaged &&
+                              canUnmortgageProperty(
+                                game,
+                                UKRAINE_BOARD,
+                                player.id,
+                                c.id
+                              ).ok
+                          )
+                          .sort(
+                            (a, b) =>
+                              getUnmortgageCost(a) - getUnmortgageCost(b)
+                          );
+                        if (mortgaged.length === 0) return null;
+                        let budget = player.balance;
+                        const affordable: CellConfig[] = [];
+                        let totalCost = 0;
+                        for (const c of mortgaged) {
+                          const cost = getUnmortgageCost(c);
+                          if (budget >= cost) {
+                            budget -= cost;
+                            totalCost += cost;
+                            affordable.push(c);
+                          }
+                        }
+                        if (affordable.length === 0) return null;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              for (const c of affordable) {
+                                dispatch({
+                                  type: 'UNMORTGAGE_PROPERTY',
+                                  playerId: player.id,
+                                  cellId: c.id,
+                                });
+                              }
+                            }}
+                            title={`Викупити з застави (${affordable.map((c) => c.shortName).join(', ')}) за ${totalCost} ₴`}
+                            className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300 hover:text-emerald-200 bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-700/50"
+                          >
+                            <Unlock className="w-3 h-3" /> Викупити (
+                            {affordable.length})
+                          </button>
+                        );
+                      })()}
                     {isAmHost &&
                       !player.isBankrupt &&
                       player.id !== myPlayerId &&
@@ -846,15 +903,33 @@ export const PlayersSidebar: React.FC = () => {
         });
 
         const filterPills: {
-          id: 'all' | 'money' | 'trade' | 'auction' | 'alert';
+          id: 'all' | 'money' | 'trade' | 'auction' | 'alert' | 'chat';
           label: string;
         }[] = [
           { id: 'all', label: 'Усі' },
+          { id: 'chat', label: '💬 Чат' },
           { id: 'money', label: '💰 Гроші' },
           { id: 'trade', label: '🤝 Угоди' },
           { id: 'auction', label: '🔨 Аукціон' },
           { id: 'alert', label: '⚠️ Події' },
         ];
+
+        const chatSenderId =
+          game.mode === 'ONLINE' && myPlayerId
+            ? myPlayerId
+            : currentPlayer.id;
+
+        const handleSendChat = (e: React.FormEvent) => {
+          e.preventDefault();
+          const trimmed = chatText.trim();
+          if (!trimmed) return;
+          dispatch({
+            type: 'SEND_CHAT',
+            playerId: chatSenderId,
+            text: trimmed,
+          });
+          setChatText('');
+        };
 
         return (
           <div className="flex-1 flex flex-col overflow-hidden">
@@ -909,15 +984,17 @@ export const PlayersSidebar: React.FC = () => {
                   <div
                     key={entry.id}
                     className={`px-2.5 py-1.5 rounded-lg border ${
-                      entry.type === 'alert'
-                        ? 'bg-rose-950/30 border-rose-800/40 text-rose-200'
-                        : entry.type === 'money'
-                          ? 'bg-emerald-950/25 border-emerald-800/30 text-emerald-200'
-                          : entry.type === 'auction'
-                            ? 'bg-amber-950/25 border-amber-800/30 text-amber-200'
-                            : entry.type === 'trade'
-                              ? 'bg-sky-950/30 border-sky-800/40 text-sky-200'
-                              : 'bg-slate-950/40 border-slate-800/60 text-slate-300'
+                      entry.type === 'chat'
+                        ? 'bg-indigo-950/40 border-indigo-700/50 text-indigo-100'
+                        : entry.type === 'alert'
+                          ? 'bg-rose-950/30 border-rose-800/40 text-rose-200'
+                          : entry.type === 'money'
+                            ? 'bg-emerald-950/25 border-emerald-800/30 text-emerald-200'
+                            : entry.type === 'auction'
+                              ? 'bg-amber-950/25 border-amber-800/30 text-amber-200'
+                              : entry.type === 'trade'
+                                ? 'bg-sky-950/30 border-sky-800/40 text-sky-200'
+                                : 'bg-slate-950/40 border-slate-800/60 text-slate-300'
                     }`}
                   >
                     <span className="text-[10px] font-bold opacity-60 mr-1.5">
@@ -928,6 +1005,29 @@ export const PlayersSidebar: React.FC = () => {
                 ))
               )}
             </div>
+
+            {/* Mini-Chat Input Bar */}
+            <form
+              onSubmit={handleSendChat}
+              className="p-2 border-t border-slate-800 bg-slate-950/70 flex items-center gap-1.5 shrink-0"
+            >
+              <input
+                type="text"
+                value={chatText}
+                maxLength={140}
+                onChange={(e) => setChatText(e.target.value)}
+                placeholder="Написати в чат..."
+                className="flex-1 min-w-0 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+              />
+              <button
+                type="submit"
+                disabled={!chatText.trim()}
+                title="Надіслати повідомлення"
+                className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-35 text-white transition shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
           </div>
         );
       })()}

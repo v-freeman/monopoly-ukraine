@@ -4,6 +4,7 @@ import {
   canSellHouse,
   COLOR_GROUP_META,
   getCellConfig,
+  getGroupCells,
   getPlayerLiquidationValue,
   UKRAINE_BOARD,
 } from '@monopoly/shared';
@@ -25,6 +26,7 @@ import {
 import { canControlPlayer, useGameStore } from '../../store/useGameStore';
 import { getContrastTextColor } from '../../utils/boardLayout';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
+import { CityCoatOfArms } from '../Common/CityCoatOfArms';
 import { PropertyCardView } from './PropertyCardView';
 
 const DICE_DOTS: Record<number, string> = {
@@ -345,6 +347,95 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
             </div>
           )}
         </div>
+      ) : /* 0.5. STARTER BLITZ DRAFT */
+      game.phase === 'STARTER_DRAFT' && game.starterDraft ? (
+        (() => {
+          const draft = game.starterDraft;
+          const pickerId = draft.order[draft.currentPickerIndex];
+          const picker = game.players.find((p) => p.id === pickerId);
+          const canPick = canControlPlayer(game, myPlayerId, picker);
+          const remaining = pickerId
+            ? (draft.remainingPicksByPlayer[pickerId] ?? 0)
+            : 0;
+          const freeStreets = UKRAINE_BOARD.cells.filter((c) => {
+            if (c.type !== 'STREET' || game.properties[c.id]?.ownerId !== null) {
+              return false;
+            }
+            if (picker && c.group) {
+              const gCells = getGroupCells(UKRAINE_BOARD, c.group);
+              const owned = gCells.filter(
+                (gc) => game.properties[gc.id]?.ownerId === picker.id
+              ).length;
+              if (owned >= gCells.length - 1) return false;
+            }
+            return true;
+          });
+
+          return (
+            <div
+              className={`${containerWidthClass} bg-slate-900 border-2 border-emerald-400/75 rounded-xl p-3 space-y-2.5 shadow-xl text-xs`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold uppercase text-emerald-300 text-xs">
+                  🎯 Бліц-драфт стартових міст
+                </span>
+                {picker && (
+                  <span className="text-[10px] font-bold bg-slate-800 text-amber-300 border border-slate-700 px-2 py-0.5 rounded-full">
+                    Залишилось: {remaining}
+                  </span>
+                )}
+              </div>
+
+              {picker && (
+                <div className="flex items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                  <PlayerToken3D
+                    avatar={picker.avatar}
+                    color={picker.color}
+                    variant="pawn"
+                    className="w-6 h-6 shrink-0"
+                  />
+                  <span className="font-bold text-white truncate">
+                    Обирає: {picker.name}
+                  </span>
+                </div>
+              )}
+
+              {canPick && picker ? (
+                <div className="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto pt-0.5">
+                  {freeStreets.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() =>
+                        dispatch({
+                          type: 'DRAFT_PICK_CELL',
+                          playerId: picker.id,
+                          cellId: c.id,
+                        })
+                      }
+                      style={{
+                        borderLeftColor: c.group
+                          ? COLOR_GROUP_META[c.group].hex
+                          : '#64748b',
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-950/90 hover:bg-emerald-950/70 border border-slate-700 hover:border-emerald-400 border-l-4 text-xs font-semibold text-slate-100 transition"
+                    >
+                      <CityCoatOfArms cellId={c.id} className="w-4 h-4" />
+                      <span>{c.shortName}</span>
+                      <span className="text-[10px] text-amber-300 font-bold">
+                        {c.price}₴
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center text-sky-300 animate-pulse py-3">
+                  ⏳ Очікуємо вибір гравця {picker?.name}...
+                </div>
+              )}
+            </div>
+          );
+        })()
       ) : /* 1. AUCTION ARENA */
       game.phase === 'AUCTION' && auction && activeBidder ? (
         <>

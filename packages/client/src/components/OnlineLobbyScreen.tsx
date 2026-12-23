@@ -428,6 +428,21 @@ export const OnlineLobbyScreen: React.FC = () => {
                   />
                 </label>
 
+                <label className="sm:col-span-2 flex items-center justify-between gap-2 bg-emerald-500/10 px-2.5 py-1.5 rounded-lg border border-emerald-400/35">
+                  <span>🎯 Бліц-драфт (вибір 2 стартових міст)</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isHost}
+                    checked={Boolean(onlineLobby.settings.starterDraft)}
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        starterDraft: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-emerald-400 shrink-0"
+                  />
+                </label>
+
                 <label className="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
                   <span>🔨 Аукціони</span>
                   <input

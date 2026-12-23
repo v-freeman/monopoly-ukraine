@@ -9,6 +9,7 @@ import {
   PlayerSetupInput,
 } from '@monopoly/shared';
 import {
+  BarChart3,
   BookOpen,
   Bot,
   Globe,
@@ -26,6 +27,7 @@ import {
 import { AVATAR_OPTIONS, PLAYER_COLORS } from '../utils/boardLayout';
 import { useGameStore } from '../store/useGameStore';
 import { PlayerToken3D } from './Common/PlayerToken3D';
+import { StatsModal } from './Modals/StatsModal';
 
 const INITIAL_PLAYERS: PlayerSetupInput[] = [
   {
@@ -81,6 +83,7 @@ export const SetupScreen: React.FC = () => {
   const [players, setPlayers] = useState<PlayerSetupInput[]>(INITIAL_PLAYERS);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_GAME_SETTINGS);
   const [importError, setImportError] = useState<string | null>(null);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
 
   // Online profile & join state
   const [myOnlineName, setMyOnlineName] = useState('Гравець');
@@ -177,7 +180,7 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                <span>Українське видання • Онлайн + PWA • v1.7.5</span>
+                <span>Українське видання • Онлайн + PWA • v1.8</span>
                 <span className="text-amber-200 normal-case tracking-normal font-extrabold">
                   • by v-freeman
                 </span>
@@ -191,14 +194,24 @@ export const SetupScreen: React.FC = () => {
             </div>
             <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2">
               <div className="text-4xl sm:text-5xl select-none">🇺🇦🎲</div>
-              <button
-                type="button"
-                onClick={openRulesModal}
-                className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-slate-950/55 hover:bg-slate-950/80 text-white px-3.5 py-2 rounded-xl border border-white/25 backdrop-blur-sm shadow transition"
-              >
-                <BookOpen className="w-4 h-4 text-amber-300" />
-                Правила гри
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIsStatsOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-slate-950/55 hover:bg-slate-950/80 text-white px-3 py-2 rounded-xl border border-white/25 backdrop-blur-sm shadow transition"
+                >
+                  <BarChart3 className="w-4 h-4 text-emerald-300" />
+                  Статистика
+                </button>
+                <button
+                  type="button"
+                  onClick={openRulesModal}
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold bg-slate-950/55 hover:bg-slate-950/80 text-white px-3 py-2 rounded-xl border border-white/25 backdrop-blur-sm shadow transition"
+                >
+                  <BookOpen className="w-4 h-4 text-amber-300" />
+                  Правила
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -492,6 +505,28 @@ export const SetupScreen: React.FC = () => {
                         })
                       }
                       className="w-4 h-4 accent-amber-400 shrink-0"
+                    />
+                  </label>
+
+                  <label className="sm:col-span-2 flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-500/10 via-slate-900/80 to-sky-500/10 px-3 py-2 rounded-lg border border-emerald-400/35 cursor-pointer">
+                    <div>
+                      <div className="font-bold text-emerald-200">
+                        🎯 Бліц-драфт на старті
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        Кожен гравець по черзі самостійно обирає 2 стартові міста перед першим кидком
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.starterDraft)}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          starterDraft: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 accent-emerald-400 shrink-0"
                     />
                   </label>
 
@@ -973,6 +1008,7 @@ export const SetupScreen: React.FC = () => {
           )}
         </div>
       </div>
+      <StatsModal isOpen={isStatsOpen} onClose={() => setIsStatsOpen(false)} />
     </div>
   );
 };

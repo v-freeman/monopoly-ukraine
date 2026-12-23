@@ -373,11 +373,18 @@ switch ($op) {
                 }
             }
 
-            if ($room['status'] !== 'LOBBY') {
-                return array('ok' => false, 'error' => 'Партія у цій кімнаті вже розпочалася');
-            }
-            if (count($room['seats']) >= 6) {
-                return array('ok' => false, 'error' => 'Кімната заповнена (максимум 6 гравців)');
+            if ($room['status'] !== 'LOBBY' || count($room['seats']) >= 6) {
+                // Allow joining as a live spectator
+                return array(
+                    'ok' => true,
+                    'data' => array(
+                        'lobby' => public_lobby($room),
+                        'myPlayerId' => 'spectator',
+                        'gameState' => $room['gameState'],
+                        'version' => (int)$room['version'],
+                        'botDriverId' => compute_bot_driver_id($room),
+                    ),
+                );
             }
 
             $pid = 'p-' . (int)$room['nextSeatSeq'];

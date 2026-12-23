@@ -30,6 +30,7 @@ export const CenterStage: React.FC = () => {
     dispatch,
     finishTokenMovement,
     openTradeModal,
+    setRollRangeCells,
   } = useGameStore();
 
   if (!game) return null;
@@ -286,10 +287,23 @@ export const CenterStage: React.FC = () => {
             {game.phase === 'ROLL_DICE' && (
               <button
                 type="button"
-                onClick={() =>
-                  dispatch({ type: 'ROLL_DICE', playerId: currentPlayer.id })
-                }
-                title="Кинути кубики (Space / Enter)"
+                onMouseEnter={() => {
+                  if (currentPlayer.inJail) return;
+                  const cells: { cellId: number; hot: boolean }[] = [];
+                  for (let step = 2; step <= 12; step++) {
+                    cells.push({
+                      cellId: (currentPlayer.position + step) % 40,
+                      hot: step >= 6 && step <= 8,
+                    });
+                  }
+                  setRollRangeCells(cells);
+                }}
+                onMouseLeave={() => setRollRangeCells([])}
+                onClick={() => {
+                  setRollRangeCells([]);
+                  dispatch({ type: 'ROLL_DICE', playerId: currentPlayer.id });
+                }}
+                title="Кинути кубики (Space / Enter) — наведіть, щоб побачити зону кидка 2–12"
                 className="w-full sm:w-auto min-w-[160px] md:min-w-[200px] inline-flex items-center justify-center gap-1.5 md:gap-2 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold text-xs md:text-base py-2 md:py-2.5 px-4 md:px-6 rounded-xl shadow-lg transition"
               >
                 <Dices className="w-4 h-4 md:w-5 md:h-5" />

@@ -12,6 +12,7 @@ import {
   UKRAINE_BOARD,
 } from '@monopoly/shared';
 import { soundFX } from '../utils/sound';
+import { recordCompletedMatch } from '../utils/playerStats';
 import {
   getOrCreateSessionToken,
   getSocket,
@@ -278,6 +279,7 @@ interface GameStore {
   hasSavedGame: boolean;
   selectedCellId: number;
   highlightedCellIds: number[];
+  rollRangeCells: { cellId: number; hot: boolean }[];
   movingToken: TokenMovement | null;
   diceRollSeq: number;
   balanceDeltas: BalanceDelta[];
@@ -354,6 +356,7 @@ interface GameStore {
   finishTokenMovement: () => void;
   selectCell: (cellId: number) => void;
   setHighlightedCellIds: (cellIds: number[]) => void;
+  setRollRangeCells: (cells: { cellId: number; hot: boolean }[]) => void;
   setTurnSecondsLeft: (seconds: number | null) => void;
   openTradeModal: (partnerId?: string) => void;
   openCounterTradeModal: () => void;
@@ -430,6 +433,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     } else {
       if (prev && next.phase === 'GAME_OVER' && prev.phase !== 'GAME_OVER') {
         soundFX.playWin();
+        recordCompletedMatch(next, get().myPlayerId);
       } else if (actionType === 'ROLL_TURN_ORDER') {
         soundFX.playDice();
       } else if (
@@ -598,6 +602,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     hasSavedGame: Boolean(loadSavedGame()),
     selectedCellId: 0,
     highlightedCellIds: [],
+    rollRangeCells: [],
     movingToken: null,
     diceRollSeq: 0,
     balanceDeltas: [],
@@ -1453,6 +1458,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     selectCell: (cellId) => set({ selectedCellId: cellId }),
 
     setHighlightedCellIds: (cellIds) => set({ highlightedCellIds: cellIds }),
+
+    setRollRangeCells: (cells) => set({ rollRangeCells: cells }),
 
     setTurnSecondsLeft: (seconds) => set({ turnSecondsLeft: seconds }),
 

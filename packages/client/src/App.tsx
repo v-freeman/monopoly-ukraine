@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Clock,
   Download,
+  Eye,
   Flame,
   Gauge,
   Home,
@@ -21,15 +22,36 @@ import { useTurnTimer } from './hooks/useTurnTimer';
 import { useHotkeys } from './hooks/useHotkeys';
 import { useMatchTimer } from './hooks/useMatchTimer';
 import { SetupScreen } from './components/SetupScreen';
-import { OnlineLobbyScreen } from './components/OnlineLobbyScreen';
 import { BoardGrid } from './components/Board/BoardGrid';
 import { InteractiveStagePanel } from './components/CenterStage/InteractiveStagePanel';
 import { PlayersSidebar } from './components/Panels/PlayersSidebar';
-import { TradeModal } from './components/Modals/TradeModal';
-import { VictoryModal } from './components/Modals/VictoryModal';
-import { RulesModal } from './components/Modals/RulesModal';
-import { HotkeysModal } from './components/Modals/HotkeysModal';
 import { PlayerToken3D } from './components/Common/PlayerToken3D';
+
+const OnlineLobbyScreen = lazy(() =>
+  import('./components/OnlineLobbyScreen').then((m) => ({
+    default: m.OnlineLobbyScreen,
+  }))
+);
+const TradeModal = lazy(() =>
+  import('./components/Modals/TradeModal').then((m) => ({
+    default: m.TradeModal,
+  }))
+);
+const VictoryModal = lazy(() =>
+  import('./components/Modals/VictoryModal').then((m) => ({
+    default: m.VictoryModal,
+  }))
+);
+const RulesModal = lazy(() =>
+  import('./components/Modals/RulesModal').then((m) => ({
+    default: m.RulesModal,
+  }))
+);
+const HotkeysModal = lazy(() =>
+  import('./components/Modals/HotkeysModal').then((m) => ({
+    default: m.HotkeysModal,
+  }))
+);
 
 const SEASONAL_EVENT_DETAILS: Record<string, string> = {
   TOURIST_SEASON:
@@ -166,6 +188,7 @@ export const App: React.FC = () => {
   useHotkeys();
 
   const game = useGameStore((s) => s.game);
+  const myPlayerId = useGameStore((s) => s.myPlayerId);
   const onlineLobby = useGameStore((s) => s.onlineLobby);
   const balanceDeltas = useGameStore((s) => s.balanceDeltas);
   const exitToMenu = useGameStore((s) => s.exitToMenu);
@@ -190,10 +213,10 @@ export const App: React.FC = () => {
 
   if (!game) {
     return (
-      <>
+      <Suspense fallback={null}>
         {onlineLobby ? <OnlineLobbyScreen /> : <SetupScreen />}
         <RulesModal />
-      </>
+      </Suspense>
     );
   }
 
@@ -235,6 +258,11 @@ export const App: React.FC = () => {
             {game.mode === 'ONLINE' && (
               <span className="hidden sm:inline-block text-[11px] font-mono font-bold bg-sky-950 text-sky-300 border border-sky-700/60 px-2 py-0.5 rounded-md">
                 🌐 #{game.roomId}
+              </span>
+            )}
+            {myPlayerId === 'spectator' && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-purple-950/90 text-purple-200 border border-purple-600/60 px-2 py-0.5 rounded-md">
+                <Eye className="w-3 h-3" /> Спостерігач
               </span>
             )}
           </div>
@@ -422,10 +450,12 @@ export const App: React.FC = () => {
         </div>
       </main>
 
-      <TradeModal />
-      <VictoryModal />
-      <RulesModal />
-      <HotkeysModal />
+      <Suspense fallback={null}>
+        <TradeModal />
+        <VictoryModal />
+        <RulesModal />
+        <HotkeysModal />
+      </Suspense>
     </div>
   );
 };

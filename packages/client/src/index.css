@@ -124,6 +124,22 @@
   animation: float-money-badge 1.85s ease-out forwards;
 }
 
+@keyframes active-token-halo {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.18);
+  }
+}
+
+.animate-active-token-halo {
+  animation: active-token-halo 1.6s ease-in-out infinite;
+}
+
 /* Battery / low-power mode: disable animations & transitions across the app */
 .no-animations *,
 .no-animations *::before,

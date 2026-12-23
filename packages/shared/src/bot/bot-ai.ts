@@ -31,6 +31,11 @@ export function getActiveActorId(state: GameState): string | null {
     }
     return state.turnOrder.currentRollerId;
   }
+  if (state.phase === 'STARTER_DRAFT' && state.starterDraft) {
+    return (
+      state.starterDraft.order[state.starterDraft.currentPickerIndex] ?? null
+    );
+  }
   if (state.phase === 'AUCTION' && state.activeAuction) {
     return state.activeAuction.currentBidderId;
   }
@@ -514,6 +519,44 @@ export function computeNextBotAction(
         return { type: 'START_FIRST_TURN', playerId: bot.id };
       }
       return { type: 'ROLL_TURN_ORDER', playerId: bot.id };
+    }
+
+    case 'STARTER_DRAFT': {
+      const candidates = board.cells.filter((c) => {
+        if (c.type !== 'STREET' || state.properties[c.id]?.ownerId !== null) {
+          return false;
+        }
+        if (c.group) {
+          const gCells = getGroupCells(board, c.group);
+          const already = gCells.filter(
+            (gc) => state.properties[gc.id]?.ownerId === bot.id
+          ).length;
+          if (already >= gCells.length - 1) return false;
+        }
+        return true;
+      });
+      if (candidates.length === 0) return null;
+      const preferredOrder: ColorGroup[] = [
+        'orange',
+        'red',
+        'yellow',
+        'lightBlue',
+        'pink',
+        'green',
+        'darkBlue',
+        'brown',
+      ];
+      candidates.sort((a, b) => {
+        const aRank = a.group ? preferredOrder.indexOf(a.group) : 99;
+        const bRank = b.group ? preferredOrder.indexOf(b.group) : 99;
+        if (aRank !== bRank) return aRank - bRank;
+        return (b.price ?? 0) - (a.price ?? 0);
+      });
+      return {
+        type: 'DRAFT_PICK_CELL',
+        playerId: bot.id,
+        cellId: candidates[0].id,
+      };
     }
 
     case 'JAIL_DECISION': {

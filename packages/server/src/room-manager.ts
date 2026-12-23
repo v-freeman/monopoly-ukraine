@@ -199,15 +199,16 @@ export class RoomManager {
       });
     }
 
-    if (room.status !== 'LOBBY') {
+    if (room.status !== 'LOBBY' || room.seats.length >= 6) {
+      // Allow joining as a live spectator when match already started or room is full
       return {
-        ok: false,
-        error: 'Партія у цій кімнаті вже розпочалася',
+        ok: true,
+        data: {
+          lobby: this.toLobbyState(room),
+          myPlayerId: 'spectator',
+          gameState: room.gameState,
+        },
       };
-    }
-
-    if (room.seats.length >= 6) {
-      return { ok: false, error: 'Кімната заповнена (максимум 6 гравців)' };
     }
 
     const playerId = `p-${room.nextSeatSeq++}`;

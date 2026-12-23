@@ -36,6 +36,17 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'zustand'],
+          'icons-vendor': ['lucide-react'],
+          'socket-vendor': ['socket.io-client'],
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     host: true,

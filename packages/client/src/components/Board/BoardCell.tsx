@@ -20,6 +20,8 @@ interface BoardCellProps {
   groupHighlight?: GroupHighlight;
   rentHeatmap?: { amount: number; label: string };
   boardTheme?: BoardTheme;
+  activePlayerId?: string;
+  rollRangeType?: 'none' | 'normal' | 'hot';
   playersHere: Player[];
   isSelected: boolean;
   isMissingTarget?: boolean;
@@ -62,6 +64,8 @@ const BoardCellInner: React.FC<BoardCellProps> = ({
   groupHighlight = 'none',
   rentHeatmap,
   boardTheme = 'dark',
+  activePlayerId,
+  rollRangeType = 'none',
   playersHere,
   isSelected,
   isMissingTarget = false,
@@ -219,6 +223,21 @@ const BoardCellInner: React.FC<BoardCellProps> = ({
           }}
         />
       )}
+      {rollRangeType !== 'none' && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[16]"
+          style={{
+            backgroundColor:
+              rollRangeType === 'hot'
+                ? 'rgba(251, 191, 36, 0.22)'
+                : 'rgba(56, 189, 248, 0.14)',
+            boxShadow:
+              rollRangeType === 'hot'
+                ? 'inset 0 0 0 2px rgba(251, 191, 36, 0.7)'
+                : 'inset 0 0 0 1px rgba(56, 189, 248, 0.45)',
+          }}
+        />
+      )}
       {isMissingTarget && (
         <div
           className="pointer-events-none absolute inset-0 z-[25] flex items-start justify-end p-0.5 sm:p-1"
@@ -358,15 +377,41 @@ const BoardCellInner: React.FC<BoardCellProps> = ({
         <div
           className={`absolute inset-0 flex flex-wrap justify-center gap-0.5 sm:gap-1 p-0.5 pointer-events-none z-10 ${tokenOverlayClasses}`}
         >
-          {playersHere.map((p) => (
-            <PlayerToken3D
-              key={p.id}
-              avatar={p.avatar}
-              color={p.color}
-              variant="pawn"
-              className={`${tokenSizeClasses} transition-transform duration-300`}
-            />
-          ))}
+          {playersHere.map((p) => {
+            const isActivePawn = p.id === activePlayerId;
+            return (
+              <span
+                key={p.id}
+                className={`relative inline-flex items-center justify-center ${
+                  isActivePawn ? 'z-20 scale-110' : ''
+                }`}
+              >
+                {isActivePawn && (
+                  <span
+                    className="animate-active-token-halo pointer-events-none absolute -inset-1 rounded-full border-2"
+                    style={{
+                      borderColor: '#FDE047',
+                      backgroundColor: `${p.color}38`,
+                      boxShadow: `0 0 12px ${p.color}, 0 0 6px #FDE047`,
+                    }}
+                  />
+                )}
+                <PlayerToken3D
+                  avatar={p.avatar}
+                  color={p.color}
+                  variant="pawn"
+                  style={
+                    isActivePawn
+                      ? {
+                          filter: `drop-shadow(0 0 6px ${p.color}) drop-shadow(0 0 3px #FDE047)`,
+                        }
+                      : undefined
+                  }
+                  className={`${tokenSizeClasses} relative z-10 transition-transform duration-300`}
+                />
+              </span>
+            );
+          })}
         </div>
       )}
     </button>
@@ -378,6 +423,7 @@ export const BoardCell = React.memo(BoardCellInner, (prev, next) => {
     prev.cell.id !== next.cell.id ||
     prev.groupHighlight !== next.groupHighlight ||
     prev.boardTheme !== next.boardTheme ||
+    prev.rollRangeType !== next.rollRangeType ||
     prev.isSelected !== next.isSelected ||
     prev.isMissingTarget !== next.isMissingTarget ||
     prev.isSteppingHere !== next.isSteppingHere ||
@@ -396,10 +442,13 @@ export const BoardCell = React.memo(BoardCellInner, (prev, next) => {
     return false;
   }
   for (let i = 0; i < prev.playersHere.length; i++) {
+    const pPrev = prev.playersHere[i];
+    const pNext = next.playersHere[i];
     if (
-      prev.playersHere[i].id !== next.playersHere[i].id ||
-      prev.playersHere[i].color !== next.playersHere[i].color ||
-      prev.playersHere[i].avatar !== next.playersHere[i].avatar
+      pPrev.id !== pNext.id ||
+      pPrev.color !== pNext.color ||
+      pPrev.avatar !== pNext.avatar ||
+      (pPrev.id === prev.activePlayerId) !== (pNext.id === next.activePlayerId)
     ) {
       return false;
     }
