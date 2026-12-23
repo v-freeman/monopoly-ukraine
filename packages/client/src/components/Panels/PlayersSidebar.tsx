@@ -310,6 +310,14 @@ export const PlayersSidebar: React.FC = () => {
                         Капітал: {netWorth} ₴
                         {player.jailFreeCards > 0 &&
                           ` • 🎫×${player.jailFreeCards}`}
+                        {(player.loanRemainingPayments ?? 0) > 0 && (
+                          <span
+                            title="Залишилось виплат по кредиту Банку (-75 ₴ на СТАРТі)"
+                            className="ml-1 text-sky-300 font-semibold"
+                          >
+                            • 🏦×{player.loanRemainingPayments}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -341,6 +349,25 @@ export const PlayersSidebar: React.FC = () => {
                           className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-sky-300 hover:text-sky-200 bg-sky-950/70 px-2 py-0.5 rounded border border-sky-700/50"
                         >
                           <Handshake className="w-3 h-3" /> Обмін
+                        </button>
+                      )}
+                    {player.id === currentPlayer.id &&
+                      game.phase === 'MANAGEMENT' &&
+                      canControlPlayer(game, myPlayerId, player) &&
+                      game.settings.enableBankLoan &&
+                      !player.hasUsedLoan && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatch({
+                              type: 'TAKE_BANK_LOAN',
+                              playerId: player.id,
+                            })
+                          }
+                          title="Взяти екстрений кредит +300 ₴ (повернення по 75 ₴ за 5 проходжень СТАРТ)"
+                          className="mt-0.5 mr-1 inline-flex items-center gap-1 text-[10px] font-bold text-amber-200 hover:text-amber-100 bg-amber-950/70 px-2 py-0.5 rounded border border-amber-600/50"
+                        >
+                          🏦 +300₴
                         </button>
                       )}
                     {player.id === currentPlayer.id &&

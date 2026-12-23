@@ -114,27 +114,35 @@ export const PropertyCardView: React.FC<PropertyCardViewProps> = ({
       <div className="p-2.5 sm:p-3 space-y-2">
         {/* Status Row */}
         {prop ? (
-          <div className="flex items-center justify-between gap-2 text-xs border-b border-slate-800 pb-1.5">
-            <span className="text-slate-400 shrink-0">
-              Ціна: <strong className="text-slate-100">{cell.price} ₴</strong>
-            </span>
-            {owner ? (
-              <span
-                style={{ borderColor: owner.color }}
-                className="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-0.5 rounded-full text-[11px] font-bold text-white bg-slate-950 border truncate"
-              >
-                <PlayerToken3D
-                  avatar={owner.avatar}
-                  color={owner.color}
-                  variant="pawn"
-                  className="w-4 h-4 shrink-0"
-                />
-                <span className="truncate">
-                  {owner.name} {prop.isMortgaged ? '(Застава)' : ''}
-                </span>
+          <div className="space-y-1 border-b border-slate-800 pb-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-400 shrink-0">
+                Ціна: <strong className="text-slate-100">{cell.price} ₴</strong>
               </span>
-            ) : (
-              <span className="text-emerald-400 font-semibold">Вільна ділянка</span>
+              {owner ? (
+                <span
+                  style={{ borderColor: owner.color }}
+                  className="inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-0.5 rounded-full text-[11px] font-bold text-white bg-slate-950 border truncate"
+                >
+                  <PlayerToken3D
+                    avatar={owner.avatar}
+                    color={owner.color}
+                    variant="pawn"
+                    className="w-4 h-4 shrink-0"
+                  />
+                  <span className="truncate">
+                    {owner.name} {prop.isMortgaged ? '(Застава)' : ''}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-emerald-400 font-semibold">Вільна ділянка</span>
+              )}
+            </div>
+            {(game.stats?.rentEarnedByCell[cell.id] ?? 0) > 0 && (
+              <div className="flex items-center justify-between text-[11px] text-emerald-300/90 bg-emerald-950/35 border border-emerald-800/40 rounded-md px-2 py-0.5">
+                <span>📈 Зібрано оренди за партію:</span>
+                <strong>{game.stats?.rentEarnedByCell[cell.id]} ₴</strong>
+              </div>
             )}
           </div>
         ) : (

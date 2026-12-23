@@ -51,6 +51,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   gameTimeLimitMinutes: 0,
   limitTradesPerTurn: false,
   allowTradeMortgaged: true,
+  enableBankLoan: false,
 };
 
 const SEASONAL_EVENTS_POOL: {
@@ -321,6 +322,32 @@ export function createInitialGameState(
 
 function cloneState(state: GameState): GameState {
   return structuredClone(state);
+}
+
+const BANK_LOAN_PRINCIPAL = 300;
+const BANK_LOAN_INSTALLMENT = 75;
+const BANK_LOAN_PAYMENTS = 5;
+
+function payStartSalary(state: GameState, player: Player): void {
+  const baseSalary = state.settings.salary;
+  if ((player.loanRemainingPayments ?? 0) > 0) {
+    const deduction = Math.min(baseSalary, BANK_LOAN_INSTALLMENT);
+    const netSalary = baseSalary - deduction;
+    player.balance += netSalary;
+    player.loanRemainingPayments = (player.loanRemainingPayments ?? 1) - 1;
+    addLog(
+      state,
+      `💸 ${player.name} проходить СТАРТ (+${baseSalary} ₴) та сплачує внесок по кредиту (-${deduction} ₴, залишилось кіл: ${player.loanRemainingPayments}).`,
+      'money'
+    );
+  } else {
+    player.balance += baseSalary;
+    addLog(
+      state,
+      `💸 ${player.name} проходить поле СТАРТ і отримує +${baseSalary} ₴!`,
+      'money'
+    );
+  }
 }
 
 function addLog(
@@ -612,12 +639,7 @@ function drawAndApplyCard(
       const oldPos = player.position;
       state.previousPosition = oldPos;
       if (target < oldPos) {
-        player.balance += state.settings.salary;
-        addLog(
-          state,
-          `${player.name} проходить СТАРТ і отримує +${state.settings.salary} ₴!`,
-          'money'
-        );
+        payStartSalary(state, player);
       }
       player.position = target;
       resolveLanding(state, board, player);
@@ -1244,12 +1266,7 @@ export function applyGameAction(
       state.previousPosition = oldPos;
       const rawNextPos = oldPos + sum;
       if (rawNextPos >= 40) {
-        currentPlayer.balance += state.settings.salary;
-        addLog(
-          state,
-          `💸 ${currentPlayer.name} проходить поле СТАРТ і отримує +${state.settings.salary} ₴!`,
-          'money'
-        );
+        payStartSalary(state, currentPlayer);
       }
 
       currentPlayer.position = rawNextPos % 40;
@@ -1621,6 +1638,36 @@ export function applyGameAction(
       );
       state.pendingDebt = null;
       state.phase = 'MANAGEMENT';
+      return state;
+    }
+
+    case 'TAKE_BANK_LOAN': {
+      if (
+        !state.settings.enableBankLoan ||
+        (state.phase !== 'MANAGEMENT' && state.phase !== 'DEBT_RESOLUTION')
+      ) {
+        return prevState;
+      }
+      const borrower = getPlayerById(state, action.playerId);
+      if (
+        !borrower ||
+        borrower.isBankrupt ||
+        borrower.hasUsedLoan ||
+        (state.phase === 'MANAGEMENT' && borrower.id !== currentPlayer.id) ||
+        (state.phase === 'DEBT_RESOLUTION' &&
+          state.pendingDebt?.debtorId !== borrower.id)
+      ) {
+        return prevState;
+      }
+
+      borrower.balance += BANK_LOAN_PRINCIPAL;
+      borrower.hasUsedLoan = true;
+      borrower.loanRemainingPayments = BANK_LOAN_PAYMENTS;
+      addLog(
+        state,
+        `🏦 ${borrower.name} бере екстрений кредит у Банку: +${BANK_LOAN_PRINCIPAL} ₴ (погашення по ${BANK_LOAN_INSTALLMENT} ₴ за ${BANK_LOAN_PAYMENTS} кіл).`,
+        'money'
+      );
       return state;
     }
 

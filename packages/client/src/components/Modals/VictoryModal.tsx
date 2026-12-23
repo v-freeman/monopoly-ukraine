@@ -8,17 +8,20 @@ import {
 import {
   Award,
   BarChart3,
+  Camera,
   Gavel,
   Handshake,
+  Play,
   RotateCcw,
   TrendingUp,
   Trophy,
 } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
+import { ConfettiBurst } from '../Common/ConfettiBurst';
 
 export const VictoryModal: React.FC = () => {
-  const { game, clearSavedGame } = useGameStore();
+  const { game, clearSavedGame, startNewGame } = useGameStore();
 
   if (!game || game.phase !== 'GAME_OVER') return null;
 
@@ -117,8 +120,93 @@ export const VictoryModal: React.FC = () => {
   const getY = (val: number) =>
     padT + innerH - Math.min(1, Math.max(0, val / yCeiling)) * innerH;
 
+  const handleRematch = () => {
+    const rematchPlayers = game.players.map((p) => ({
+      name: p.name,
+      color: p.color,
+      avatar: p.avatar,
+      isBot: p.isBot,
+      botPersonality: p.botPersonality,
+    }));
+    startNewGame(rematchPlayers, game.settings);
+  };
+
+  const handleSavePng = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 960;
+    canvas.height = 540;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const grad = ctx.createLinearGradient(0, 0, 960, 540);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.55, '#1e293b');
+    grad.addColorStop(1, '#0c4a6e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 960, 540);
+
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, 18, 924, 504);
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('🇺🇦 МОНОПОЛІЯ: МІСТА УКРАЇНИ — ПІДСУМОК ПАРТІЇ', 48, 66);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 42px sans-serif';
+    ctx.fillText(`🏆 Переможець: ${winner.name}`, 48, 126);
+
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(
+      `Капітал: ${winnerNetWorth} ₴  •  Ходів у партії: ${game.turnNumber}`,
+      48,
+      166
+    );
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillRect(48, 195, 864, 255);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(48, 195, 864, 255);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('ТАБЛИЦЯ МІСЦЬ', 72, 228);
+
+    rankedPlayers.slice(0, 6).forEach((p, idx) => {
+      const y = 266 + idx * 32;
+      const nw = getPlayerNetWorth(game, UKRAINE_BOARD, p.id);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(82, y - 6, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = idx === 0 ? '#fde047' : '#f1f5f9';
+      ctx.font = idx === 0 ? 'bold 20px sans-serif' : '600 18px sans-serif';
+      ctx.fillText(`${idx + 1}. ${p.name}`, 104, y);
+
+      ctx.fillStyle = p.isBankrupt ? '#fb7185' : '#34d399';
+      ctx.font = 'bold 18px sans-serif';
+      const statusText = p.isBankrupt ? 'Банкрут' : `${nw} ₴`;
+      ctx.fillText(statusText, 760, y);
+    });
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px sans-serif';
+    ctx.fillText('monopoly.bmva.pp.ua • github.com/v-freeman/monopoly-ukraine', 48, 492);
+
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monopoly-result-turn-${game.turnNumber}.png`;
+    a.click();
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+      <ConfettiBurst />
       <div className="w-full max-w-2xl max-h-[92vh] bg-slate-900 border-2 border-amber-400/90 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Winner Header */}
         <div className="bg-gradient-to-r from-amber-500/20 via-slate-900 to-sky-500/20 border-b border-slate-800 px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
@@ -398,14 +486,33 @@ export const VictoryModal: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-950 border-t border-slate-800 shrink-0">
+        <div className="px-4 sm:px-5 py-3 bg-slate-950 border-t border-slate-800 shrink-0 flex flex-wrap gap-2">
+          {game.mode === 'LOCAL' && (
+            <button
+              type="button"
+              onClick={handleRematch}
+              className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold py-2.5 px-4 rounded-xl shadow-lg transition"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              Реванш
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleSavePng}
+            className="inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold py-2.5 px-4 rounded-xl transition"
+            title="Зберегти підсумкову картку як PNG"
+          >
+            <Camera className="w-4 h-4" />
+            <span>PNG</span>
+          </button>
           <button
             type="button"
             onClick={clearSavedGame}
-            className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold py-2.5 px-6 rounded-xl shadow-lg transition"
+            className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-extrabold py-2.5 px-4 rounded-xl shadow-lg transition"
           >
             <RotateCcw className="w-4 h-4" />
-            Повернутися в головне меню
+            В головне меню
           </button>
         </div>
       </div>

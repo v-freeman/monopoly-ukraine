@@ -180,10 +180,16 @@ export const SetupScreen: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-slate-950/40 px-2.5 py-1 rounded-full mb-2">
-                <span>Українське видання • Онлайн + PWA • v1.8</span>
-                <span className="text-amber-200 normal-case tracking-normal font-extrabold">
+                <span>Українське видання • Онлайн + PWA • v1.8.1</span>
+                <a
+                  href="https://github.com/v-freeman/monopoly-ukraine"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Відкрити репозиторій гри на GitHub"
+                  className="text-amber-200 hover:text-white underline decoration-amber-300/60 hover:decoration-white underline-offset-2 normal-case tracking-normal font-extrabold transition"
+                >
                   • by v-freeman
-                </span>
+                </a>
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 Монополія: Міста України
@@ -587,6 +593,23 @@ export const SetupScreen: React.FC = () => {
                         })
                       }
                       className="w-4 h-4 accent-amber-400"
+                    />
+                  </label>
+
+                  <label className="sm:col-span-2 flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer">
+                    <span>
+                      🏦 Банківський кредит (1× екстрені +300 ₴, погашення 5×75 ₴ на СТАРТі)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.enableBankLoan)}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          enableBankLoan: e.target.checked,
+                        })
+                      }
+                      className="w-4 h-4 accent-amber-400 shrink-0"
                     />
                   </label>
 

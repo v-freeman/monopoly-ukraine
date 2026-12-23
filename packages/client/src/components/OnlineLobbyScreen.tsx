@@ -504,6 +504,21 @@ export const OnlineLobbyScreen: React.FC = () => {
                 </label>
 
                 <label className="sm:col-span-2 flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                  <span>🏦 Банківський кредит (+300 ₴ раз за партію)</span>
+                  <input
+                    type="checkbox"
+                    disabled={!isHost}
+                    checked={Boolean(onlineLobby.settings.enableBankLoan)}
+                    onChange={(e) =>
+                      updateOnlineSettings({
+                        enableBankLoan: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 accent-amber-400 shrink-0"
+                  />
+                </label>
+
+                <label className="sm:col-span-2 flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
                   <span>🤝 Ліміт обміну (1 пропозиція + 1 зустрічна за хід)</span>
                   <input
                     type="checkbox"

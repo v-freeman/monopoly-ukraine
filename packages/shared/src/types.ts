@@ -97,6 +97,8 @@ export interface GameSettings {
   limitTradesPerTurn?: boolean;
   /** Whether mortgaged properties can be traded/sold to other players (default true) */
   allowTradeMortgaged?: boolean;
+  /** Optional bank loan rule: 1x emergency +300 ₴ repaid at 75 ₴ over 5 START passes */
+  enableBankLoan?: boolean;
 }
 
 export type SeasonalEventId =
@@ -130,6 +132,8 @@ export interface Player {
   isBot: boolean;
   botPersonality?: BotPersonality;
   isConnected: boolean;
+  hasUsedLoan?: boolean;
+  loanRemainingPayments?: number;
 }
 
 export interface PropertyState {
@@ -312,6 +316,7 @@ export type GameAction =
   | { type: 'MORTGAGE_PROPERTY'; playerId: string; cellId: number }
   | { type: 'UNMORTGAGE_PROPERTY'; playerId: string; cellId: number }
   | { type: 'PAY_PENDING_DEBT'; playerId: string }
+  | { type: 'TAKE_BANK_LOAN'; playerId: string }
   | { type: 'DECLARE_BANKRUPTCY'; playerId: string }
   | { type: 'SURRENDER'; playerId: string }
   | {

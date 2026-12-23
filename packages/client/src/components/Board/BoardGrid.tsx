@@ -7,8 +7,10 @@ import {
 } from '@monopoly/shared';
 import { TokenMovement, useGameStore } from '../../store/useGameStore';
 import { PlayerToken3D } from '../Common/PlayerToken3D';
+import { ConfettiBurst } from '../Common/ConfettiBurst';
 import { BoardCell, GroupHighlight } from './BoardCell';
 import { CenterStage } from '../CenterStage/CenterStage';
+import { soundFX } from '../../utils/sound';
 
 function isNonAdjacentJump(a: number, b: number): boolean {
   if (a === b) return false;
@@ -167,8 +169,50 @@ export const BoardGrid: React.FC = () => {
   const showRentHeatmap = useGameStore((s) => s.showRentHeatmap);
   const boardTheme = useGameStore((s) => s.boardTheme);
   const animationsEnabled = useGameStore((s) => s.animationsEnabled);
+  const diceRollSeq = useGameStore((s) => s.diceRollSeq);
   const selectCell = useGameStore((s) => s.selectCell);
   const boardRef = useRef<HTMLDivElement>(null);
+  const [originTrailCellId, setOriginTrailCellId] = useState<number | null>(null);
+  const [showMonopolyConfetti, setShowMonopolyConfetti] = useState(false);
+  const prevMonopolyCountRef = useRef<number>(-1);
+
+  // Brief origin marker showing where the active token just moved from
+  useEffect(() => {
+    if (!game || game.previousPosition === null || diceRollSeq === 0) return;
+    setOriginTrailCellId(game.previousPosition);
+    const t = window.setTimeout(() => setOriginTrailCellId(null), 1500);
+    return () => window.clearTimeout(t);
+  }, [diceRollSeq, game?.previousPosition]);
+
+  // Detect newly completed color monopolies for celebratory confetti + fanfare
+  const currentMonopolyCount = game
+    ? (['brown', 'lightBlue', 'pink', 'orange', 'red', 'yellow', 'green', 'darkBlue'] as const).filter(
+        (grp) => {
+          const cells = getGroupCells(UKRAINE_BOARD, grp);
+          const firstOwner = game.properties[cells[0]?.id]?.ownerId;
+          return (
+            Boolean(firstOwner) &&
+            cells.every((c) => game.properties[c.id]?.ownerId === firstOwner)
+          );
+        }
+      ).length
+    : 0;
+
+  useEffect(() => {
+    if (
+      prevMonopolyCountRef.current >= 0 &&
+      currentMonopolyCount > prevMonopolyCountRef.current
+    ) {
+      soundFX.playMonopoly();
+      if (animationsEnabled) {
+        setShowMonopolyConfetti(true);
+        const t = window.setTimeout(() => setShowMonopolyConfetti(false), 2300);
+        prevMonopolyCountRef.current = currentMonopolyCount;
+        return () => window.clearTimeout(t);
+      }
+    }
+    prevMonopolyCountRef.current = currentMonopolyCount;
+  }, [currentMonopolyCount, animationsEnabled]);
 
   if (!game) return null;
 
@@ -315,6 +359,11 @@ export const BoardGrid: React.FC = () => {
                 playersHere={playersHere}
                 isSelected={selectedCellId === cell.id}
                 isMissingTarget={highlightedCellIds.includes(cell.id)}
+                isOriginTrail={
+                  animationsEnabled &&
+                  !movingToken &&
+                  originTrailCellId === cell.id
+                }
                 isSteppingHere={steppingCellId === cell.id}
                 isAuctionTarget={
                   !movingToken && game.activeAuction?.cellId === cell.id
@@ -337,6 +386,7 @@ export const BoardGrid: React.FC = () => {
 
         {/* Floating Quick Reactions & Phrases Overlay */}
         <ReactionsOverlay />
+        {showMonopolyConfetti && <ConfettiBurst />}
       </div>
     </div>
   );

@@ -477,21 +477,47 @@ export const TradeModal: React.FC = () => {
                     Отримуєте ~{partnerNominalTotal} ₴
                   </span>
                 </div>
-                <span
-                  className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full border ${
-                    nominalDiff > 0
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full border ${
+                      nominalDiff > 0
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                        : nominalDiff < 0
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                          : 'bg-slate-800 text-slate-300 border-slate-700'
+                    }`}
+                  >
+                    {nominalDiff > 0
+                      ? `+${nominalDiff} ₴ на вашу користь`
                       : nominalDiff < 0
-                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
-                        : 'bg-slate-800 text-slate-300 border-slate-700'
-                  }`}
-                >
-                  {nominalDiff > 0
-                    ? `+${nominalDiff} ₴ на вашу користь`
-                    : nominalDiff < 0
-                      ? `${nominalDiff} ₴ (доплата)`
-                      : 'Рівноцінний обмін'}
-                </span>
+                        ? `${nominalDiff} ₴ (доплата)`
+                        : 'Рівноцінний обмін'}
+                  </span>
+                  {nominalDiff !== 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const myNonCash = myNominalTotal - offerCash;
+                        const partnerNonCash = partnerNominalTotal - requestCash;
+                        const diff = partnerNonCash - myNonCash;
+                        if (diff > 0) {
+                          setRequestCash(0);
+                          setOfferCash(Math.min(me.balance, diff));
+                        } else if (diff < 0) {
+                          setOfferCash(0);
+                          setRequestCash(Math.min(partner.balance, -diff));
+                        } else {
+                          setOfferCash(0);
+                          setRequestCash(0);
+                        }
+                      }}
+                      title="Автоматично підібрати доплату готівкою для рівноцінного обміну"
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 border border-amber-400/50 transition"
+                    >
+                      ⚖️ Вирівняти
+                    </button>
+                  )}
+                </div>
               </div>
 
               {myNewMonopolies.length > 0 && (

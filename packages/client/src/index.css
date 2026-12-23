@@ -140,6 +140,24 @@
   animation: active-token-halo 1.6s ease-in-out infinite;
 }
 
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(-10px) rotate(0deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(95vh) rotate(540deg);
+  }
+}
+
+.animate-confetti-fall {
+  animation: confetti-fall 2.1s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
 /* Battery / low-power mode: disable animations & transitions across the app */
 .no-animations *,
 .no-animations *::before,

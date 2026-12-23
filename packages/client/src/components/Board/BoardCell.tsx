@@ -25,6 +25,7 @@ interface BoardCellProps {
   playersHere: Player[];
   isSelected: boolean;
   isMissingTarget?: boolean;
+  isOriginTrail?: boolean;
   isSteppingHere?: boolean;
   isAuctionTarget: boolean;
   onSelect: (cellId: number) => void;
@@ -69,6 +70,7 @@ const BoardCellInner: React.FC<BoardCellProps> = ({
   playersHere,
   isSelected,
   isMissingTarget = false,
+  isOriginTrail = false,
   isSteppingHere = false,
   isAuctionTarget,
   onSelect,
@@ -235,6 +237,15 @@ const BoardCellInner: React.FC<BoardCellProps> = ({
               rollRangeType === 'hot'
                 ? 'inset 0 0 0 2px rgba(251, 191, 36, 0.7)'
                 : 'inset 0 0 0 1px rgba(56, 189, 248, 0.45)',
+          }}
+        />
+      )}
+      {isOriginTrail && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[16]"
+          style={{
+            backgroundColor: 'rgba(167, 139, 250, 0.2)',
+            boxShadow: 'inset 0 0 0 2px rgba(167, 139, 250, 0.75)',
           }}
         />
       )}
@@ -426,6 +437,7 @@ export const BoardCell = React.memo(BoardCellInner, (prev, next) => {
     prev.rollRangeType !== next.rollRangeType ||
     prev.isSelected !== next.isSelected ||
     prev.isMissingTarget !== next.isMissingTarget ||
+    prev.isOriginTrail !== next.isOriginTrail ||
     prev.isSteppingHere !== next.isSteppingHere ||
     prev.isAuctionTarget !== next.isAuctionTarget ||
     prev.onSelect !== next.onSelect ||

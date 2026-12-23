@@ -789,13 +789,29 @@ export const InteractiveStagePanel: React.FC<InteractiveStagePanelProps> = ({
                 {/* Quick Anti-Crisis 1-Click Helper */}
                 {isControllableDebtor &&
                   shortage > 0 &&
-                  (quickMortgageCell || quickSellHouseCell) && (
+                  (quickMortgageCell ||
+                    quickSellHouseCell ||
+                    (game.settings.enableBankLoan && !debtor.hasUsedLoan)) && (
                     <div className="bg-amber-500/10 border border-amber-400/40 rounded-xl p-2 space-y-1.5">
                       <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-300">
                         <Zap className="w-3 h-3 shrink-0" />
                         Антикризовий помічник (1 клік)
                       </div>
                       <div className="flex flex-wrap gap-1.5">
+                        {game.settings.enableBankLoan && !debtor.hasUsedLoan && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              dispatch({
+                                type: 'TAKE_BANK_LOAN',
+                                playerId: debtor.id,
+                              })
+                            }
+                            className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1 bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-[11px] py-1.5 px-2.5 rounded-lg transition"
+                          >
+                            🏦 Кредит Банку (+300₴)
+                          </button>
+                        )}
                         {quickMortgageCell && (
                           <button
                             type="button"

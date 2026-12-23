@@ -832,4 +832,38 @@ describe('Monopoly Ukraine Engine (@monopoly/shared)', () => {
     expect(state.logs[0].type).toBe('chat');
     expect(state.logs[0].text).toContain('Всім гарної гри!');
   });
+
+  it('supports TAKE_BANK_LOAN (+300 once) and automatic -75 repayment on START pass', () => {
+    let state = createInitialGameState(
+      [SAMPLE_PLAYERS[0], SAMPLE_PLAYERS[1]],
+      { enableBankLoan: true },
+      UKRAINE_BOARD,
+      'LOCAL',
+      'LOCAL-ROOM',
+      true
+    );
+    state.phase = 'MANAGEMENT';
+    const initialBalance = state.players[0].balance;
+
+    state = applyGameAction(state, { type: 'TAKE_BANK_LOAN', playerId: 'p-1' });
+    expect(state.players[0].balance).toBe(initialBalance + 300);
+    expect(state.players[0].hasUsedLoan).toBe(true);
+    expect(state.players[0].loanRemainingPayments).toBe(5);
+
+    // Second loan in same match is blocked
+    const second = applyGameAction(state, { type: 'TAKE_BANK_LOAN', playerId: 'p-1' });
+    expect(second.players[0].balance).toBe(initialBalance + 300);
+
+    // Passing START deducts 75 from 200 salary (+125 net) and decrements remaining payments
+    state.phase = 'ROLL_DICE';
+    state.players[0].position = 38;
+    const beforePass = state.players[0].balance;
+    state = applyGameAction(state, {
+      type: 'ROLL_DICE',
+      playerId: 'p-1',
+      forcedDice: [1, 2],
+    });
+    expect(state.players[0].balance).toBe(beforePass + 125);
+    expect(state.players[0].loanRemainingPayments).toBe(4);
+  });
 });
